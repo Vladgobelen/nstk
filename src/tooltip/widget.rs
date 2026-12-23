@@ -5,6 +5,7 @@ use std::rc::Rc;
 use crate::color::Color;
 use crate::field::{apply_alpha, Field, Invalidate, TextAnchor, Theme};
 use crate::geometry::Rect;
+use crate::popup_window::PopupPlacement;
 use crate::x11::window::WindowType;
 use crate::x11::X11Backend;
 
@@ -41,6 +42,7 @@ pub struct Tooltip {
     pub field: Field,
     style: TooltipStyle,
     text: String,
+    anchor_rect: Option<Rect>,
     visible: bool,
 }
 
@@ -85,6 +87,7 @@ impl Tooltip {
             field,
             style,
             text: String::new(),
+            anchor_rect: None,
             visible: false,
         })
     }
@@ -101,20 +104,7 @@ impl Tooltip {
         self.field.window_id()
     }
 
-    /// Показать (или переместить/обновить) тултип с текстом `text` около точки `(x, y)`.
-    pub fn show_at(
-        &mut self,
-        x: i32,
-        y: i32,
-        text: impl Into<String>,
-        theme: &Theme,
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        let text = text.into();
-        if text.is_empty() {
-            self.hide();
-            return Ok(());
-        }
-
+    fn measure(&self, text: &str, theme: &Theme) -> (i32, i32) {
         let pad = self.style.padding;
         let mut max_w = 0.0f32;
         let mut line_count = 0i32;
@@ -129,6 +119,56 @@ impl Tooltip {
         let w = (max_w.ceil() as i32 + pad * 2)
             .clamp(self.style.min_width, self.style.max_width);
         let h = (line_count.max(1) * line_h + pad * 2).max(20);
+        (w, h)
+    }
+
+    /// Показать тултип, привязанный к прямоугольнику объекта `anchor` (в экранных координатах).
+    /// Пока `anchor` и `text` не меняются, повторные вызовы не делают ни одного X11-запроса.
+    pub fn show_near(
+        &mut self,
+        anchor: Rect,
+        placement: PopupPlacement,
+        gap: i32,
+        text: impl Into<String>,
+        theme: &Theme,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let text = text.into();
+        if text.is_empty() {
+            self.hide();
+            return Ok(());
+        }
+
+        if self.visible && self.anchor_rect == Some(anchor) && self.text == text {
+            return Ok(());
+        }
+
+        let (w, h) = self.measure(&text, theme);
+        let (raw_x, raw_y) = match placement {
+            PopupPlacement::Top => (anchor.x + (anchor.w - w) / 2, anchor.y - h - gap),
+            PopupPlacement::Bottom => (anchor.x + (anchor.w - w) / 2, anchor.bottom() + gap),
+            PopupPlacement::Left => (anchor.x - w - gap, anchor.y + (anchor.h - h) / 2),
+            PopupPlacement::Right => (anchor.right() + gap, anchor.y + (anchor.h - h) / 2),
+        };
+
+        self.anchor_rect = Some(anchor);
+        self.show_at(raw_x, raw_y, text, theme)
+    }
+
+    /// Показать (или переместить/обновить) тултип с текстом `text` около точки `(x, y)`.
+    pub fn show_at(
+        &mut self,
+        x: i32,
+        y: i32,
+        text: impl Into<String>,
+        theme: &Theme,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let text = text.into();
+        if text.is_empty() {
+            self.hide();
+            return Ok(());
+        }
+
+        let (w, h) = self.measure(&text, theme);
 
         let (sw, sh) = self
             .field
@@ -141,6 +181,10 @@ impl Tooltip {
         let text_changed = self.text != text;
         let geom_changed =
             self.field.x != cx || self.field.y != cy || self.field.w != w || self.field.h != h;
+
+        if self.visible && !text_changed && !geom_changed {
+            return Ok(());
+        }
 
         if text_changed {
             self.text = text.clone();
@@ -164,11 +208,13 @@ impl Tooltip {
             self.field.show()?;
             self.visible = true;
         }
+        let _ = self.field.raise();
 
         Ok(())
     }
 
     pub fn hide(&mut self) {
+        self.anchor_rect = None;
         if self.visible {
             let _ = self.field.hide();
             self.visible = false;

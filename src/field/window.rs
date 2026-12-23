@@ -145,6 +145,14 @@ impl Field {
         Ok(())
     }
 
+    pub fn raise(&self) -> Result<(), Box<dyn std::error::Error>> {
+        if let (Some(ws), Some(x11)) = (self.window.as_ref(), self.x11.as_ref()) {
+            let conn = x11.conn.borrow();
+            crate::x11::window::raise(&conn, &ws.win.inner)?;
+        }
+        Ok(())
+    }
+
     pub fn apply_geometry(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         if let (Some(ws), Some(x11)) = (self.window.as_ref(), self.x11.as_ref()) {
             let conn = x11.conn.borrow();

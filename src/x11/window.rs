@@ -178,6 +178,15 @@ pub fn unmap(conn: &RustConnection, win: &X11Window) -> Result<(), Box<dyn std::
     Ok(())
 }
 
+pub fn raise(conn: &RustConnection, win: &X11Window) -> Result<(), Box<dyn std::error::Error>> {
+    conn.configure_window(
+        win.id,
+        &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE),
+    )?;
+    conn.flush()?;
+    Ok(())
+}
+
 pub fn move_resize(
     conn: &RustConnection, win: &X11Window, x: i32, y: i32, w: u16, h: u16,
 ) -> Result<(), Box<dyn std::error::Error>> {
