@@ -1,0 +1,11 @@
+[package]
+name = "nstk"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+x11rb = { version = "0.14.0", features = ["allow-unsafe-code", "shape"] }
+nix = { version = "0.31.3", features = ["poll"] }
+png = "0.18.1"
+ttf-parser = "0.25.1"
+freetype-rs = { version = "0.38.0", features = ["bundled"] }
