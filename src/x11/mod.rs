@@ -2,6 +2,7 @@
 
 pub mod atom;
 pub mod connection;
+pub mod keyboard;
 pub mod window;
 
 use std::cell::RefCell;
@@ -49,8 +50,7 @@ impl X11Backend {
 
     pub fn grab_pointer(&self, win: Window) -> Result<(), Box<dyn std::error::Error>> {
         let conn = self.conn.borrow();
-        eprintln!("[x11] grab_pointer win=0x{:x} owner_events=false", win);
-        let r = conn.grab_pointer(
+        let _ = conn.grab_pointer(
             false,
             win,
             EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION,
@@ -60,22 +60,13 @@ impl X11Backend {
             x11rb::NONE,
             x11rb::CURRENT_TIME,
         );
-        match r {
-            Ok(_) => eprintln!("[x11] grab_pointer request sent"),
-            Err(e) => eprintln!("[x11] grab_pointer FAILED: {e}"),
-        }
         conn.flush()?;
         Ok(())
     }
 
     pub fn ungrab_pointer(&self) -> Result<(), Box<dyn std::error::Error>> {
         let conn = self.conn.borrow();
-        eprintln!("[x11] ungrab_pointer");
-        let r = conn.ungrab_pointer(x11rb::CURRENT_TIME);
-        match r {
-            Ok(_) => eprintln!("[x11] ungrab_pointer request sent"),
-            Err(e) => eprintln!("[x11] ungrab_pointer FAILED: {e}"),
-        }
+        let _ = conn.ungrab_pointer(x11rb::CURRENT_TIME);
         conn.flush()?;
         Ok(())
     }

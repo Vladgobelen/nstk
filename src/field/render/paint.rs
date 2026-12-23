@@ -1,10 +1,5 @@
 //! Приватная утилита: нарисовать «тело» поля (фон/изображение/рамка/текст)
 //! в заданный буфер. Не рисует детей.
-//!
-//! После декомпозиции `paint_self` принимает не 20+ аргументов, а
-//! ссылки на структуры: `text: Option<&Text>`, `border: Option<&BorderStyle>`,
-//! `image: Option<&Image>`, `on_draw: Option<&DrawFn>`. Это читаемее
-//! и меньше шансов перепутать аргументы.
 
 use crate::buffer::PixelBuffer;
 use crate::color::Color;
@@ -12,7 +7,7 @@ use crate::geometry::Rect;
 
 use super::super::parts::{BorderStyle, Image, Text};
 use super::super::text;
-use super::super::{apply_alpha, Theme};
+use super::super::{apply_alpha, TextAnchor, Theme};
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn paint_self(
@@ -30,14 +25,10 @@ pub(crate) fn paint_self(
     text: Option<&Text>,
     on_draw: Option<&dyn Fn(&mut PixelBuffer, Rect, &Theme, f32)>,
 ) {
-    // Радиусы для фона: если рамка задана — берём её радиусы,
-    // иначе 0 (острые углы). Это сохраняет поведение: раньше фон
-    // рисовался с `border_radius`, даже если рамки не было.
     let bg_radius = border
         .map(|b| b.radius_i32())
         .unwrap_or((0, 0, 0, 0));
 
-    // Фон (с учётом hover/pressed).
     let bg = if pressed {
         bg_pressed.unwrap_or(bg_color.unwrap_or(theme.bg))
     } else if hovered {
@@ -47,25 +38,27 @@ pub(crate) fn paint_self(
     };
     buf.fill_rounded_rect(local, bg_radius, apply_alpha(bg, alpha));
 
-    // Пользовательский on_draw.
     if let Some(draw) = on_draw {
         draw(buf, local, theme, alpha);
     }
 
-    // Изображение.
     if let Some(img) = image {
         if !img.is_empty() {
             buf.draw_argb_pixels(local.x, local.y, img.w, img.h, &img.pixels);
         }
     }
 
-    // Текст (рисуется до рамки).
     if let Some(t) = text {
         if !t.is_empty() {
             if t.one_line {
-                let pad = t.fit_padding.max(2);
-                let max_w = local.w - 2 * pad;
-                let max_h = local.h - 2 * pad;
+                let pad = match t.anchor {
+                    TextAnchor::TopLeft { padding }
+                    | TextAnchor::CenterTop { padding }
+                    | TextAnchor::CenterBottom { padding }
+                    | TextAnchor::Center { padding } => padding.max(0),
+                };
+                let max_w = (local.w - 2 * pad).max(1);
+                let max_h = (local.h - 2 * pad).max(1);
 
                 let size = if t.size <= 0.0 {
                     text::fit_size_one_line(&t.content, max_w, max_h, &theme.font, theme.font_size)
@@ -76,8 +69,19 @@ pub(crate) fn paint_self(
                 let tw = theme.font.text_width(&t.content, size) as i32;
                 let th = theme.font.line_height(size).ceil() as i32;
 
-                let x = local.x + ((local.w - tw) / 2).max(0);
-                let y = local.y + ((local.h - th) / 2).max(0);
+                let x = match t.anchor {
+                    TextAnchor::TopLeft { .. } => local.x + pad,
+                    TextAnchor::CenterTop { .. }
+                    | TextAnchor::CenterBottom { .. }
+                    | TextAnchor::Center { .. } => local.x + ((local.w - tw) / 2).max(pad),
+                };
+                let y = match t.anchor {
+                    TextAnchor::CenterTop { .. } => local.y + pad,
+                    TextAnchor::CenterBottom { .. } => (local.y + local.h - pad - th).max(local.y),
+                    TextAnchor::TopLeft { .. } | TextAnchor::Center { .. } => {
+                        local.y + ((local.h - th) / 2).max(0)
+                    }
+                };
 
                 buf.draw_text(x, y, &t.content, apply_alpha(t.color, alpha), size, &theme.font);
             } else {
@@ -93,7 +97,6 @@ pub(crate) fn paint_self(
         }
     }
 
-    // Рамка (после текста, поверх него).
     if let Some(b) = border {
         if let Some(color) = b.resolve_color(pressed, hovered) {
             buf.draw_rounded_border(

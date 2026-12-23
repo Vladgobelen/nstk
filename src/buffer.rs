@@ -188,7 +188,7 @@ impl PixelBuffer {
         font: &Font,
     ) {
         let ascent = font.ascent(size).round() as i32;
-        let mut cursor_x = x;
+        let mut cursor_x = x as f32;
 
         let debug = std::env::var("NSTK_DEBUG_TEXT").is_ok();
         if debug {
@@ -201,7 +201,7 @@ impl PixelBuffer {
         for ch in text.chars() {
             let (metrics, coverage, _glyph_ascent) = font.rasterize_auto(ch, size);
 
-            let gx = cursor_x + metrics.bitmap_left;
+            let gx = cursor_x.round() as i32 + metrics.bitmap_left;
             let gy = y + ascent - metrics.bitmap_top;
 
             if debug {
@@ -230,7 +230,7 @@ impl PixelBuffer {
                     self.put_pixel(gx + cx as i32, gy + cy as i32, c);
                 }
             }
-            cursor_x += metrics.advance_width as i32;
+            cursor_x += metrics.advance_width;
         }
     }
 

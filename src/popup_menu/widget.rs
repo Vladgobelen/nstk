@@ -22,6 +22,7 @@ pub enum MenuActionKind {
     CloseGroup(Vec<u32>),
     TogglePanelLock,
     ToggleWidgetsLock,
+    Custom(String),
 }
 
 #[derive(Clone)]
@@ -507,8 +508,6 @@ impl PopupMenu {
                 }
                 for (i, r_opt) in self.item_rects.iter().enumerate() {
                     if let Some(r) = r_opt {
-                        // Проверяем попадание по Y строки (включая отступы по бокам),
-                        // чтобы подменю не мигало при движении курсора к краю окна
                         if ly >= r.y && ly < r.y + r.h && lx >= 0 && lx < parent_rect.w {
                             hovered_item = Some(i);
                             break;
@@ -541,7 +540,6 @@ impl PopupMenu {
             self.close_submenu();
         }
 
-        // Открываем подменю при наведении на раздел или закрываем, только если курсор перешёл на другой пункт
         if let Some(h_idx) = hovered_item {
             if self.items.get(h_idx).and_then(|it| it.submenu.as_ref()).is_some() {
                 self.open_submenu_for(h_idx, parent_rect, theme);

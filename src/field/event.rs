@@ -1,5 +1,7 @@
 //! События поля: клик, hover, клавиши, drag.
 
+use crate::x11::keyboard::KeyEvent;
+
 use super::Field;
 
 fn local_hit(f: &Field, x: i32, y: i32) -> bool {
@@ -8,21 +10,28 @@ fn local_hit(f: &Field, x: i32, y: i32) -> bool {
 
 impl Field {
     pub fn handle_click(&mut self, x: i32, y: i32, button: u8) -> bool {
+        self.handle_click_with_close(x, y, button).0
+    }
+
+    pub fn handle_click_with_close(&mut self, x: i32, y: i32, button: u8) -> (bool, bool) {
         if self.grab_pointer && !local_hit(self, x, y) {
             self.visible = false;
             let _ = self.hide();
             self.grab_pointer = false;
-            return true;
+            return (true, true);
         }
         if !self.visible {
-            return false;
+            return (false, false);
         }
         for i in self.children_by_layer_desc() {
             let child = &mut self.children[i];
             let lx = x - child.x;
             let ly = y - child.y;
-            if local_hit(child, lx, ly) && child.handle_click(lx, ly, button) {
-                return true;
+            if local_hit(child, lx, ly) {
+                let (hit, close) = child.handle_click_with_close(lx, ly, button);
+                if hit {
+                    return (true, close);
+                }
             }
         }
         if local_hit(self, x, y) {
@@ -33,10 +42,10 @@ impl Field {
                 if cbs.on_click.is_none() {
                     cbs.on_click = Some(cb);
                 }
-                return true;
+                return (true, self.closes_popup);
             }
         }
-        false
+        (false, false)
     }
 
     pub fn handle_hover(&mut self, x: i32, y: i32) -> bool {
@@ -71,6 +80,43 @@ impl Field {
             }
         }
         changed
+    }
+
+    pub fn handle_key_event(&mut self, key: KeyEvent, mods: u16) -> bool {
+        if !self.visible {
+            return false;
+        }
+        for i in self.children_by_layer_desc() {
+            let child = &mut self.children[i];
+            if child.focused && child.handle_key_event(key, mods) {
+                return true;
+            }
+        }
+        if self.focused {
+            if let Some(cb) = self.callbacks.as_mut().and_then(|c| c.on_key_event.take()) {
+                let mut cb = cb;
+                let handled = cb(self, key, mods);
+                let cbs = self.callbacks_mut();
+                if cbs.on_key_event.is_none() {
+                    cbs.on_key_event = Some(cb);
+                }
+                if handled {
+                    return true;
+                }
+            }
+            let ch = match key {
+                KeyEvent::Char(c) => c,
+                KeyEvent::Enter => '\r',
+                KeyEvent::Backspace => '\x08',
+                KeyEvent::Escape => '\x1b',
+                KeyEvent::Tab => '\t',
+                _ => '\0',
+            };
+            if ch != '\0' {
+                return self.handle_key(ch, mods);
+            }
+        }
+        false
     }
 
     pub fn handle_key(&mut self, ch: char, mods: u16) -> bool {

@@ -99,6 +99,7 @@ pub struct Field {
     pub clamp_to_screen: bool,
     pub clamp_to_parent: bool,
     pub grab_pointer: bool,
+    pub closes_popup: bool,
 
     // ---- Фон и состояние (горячее) ----
     pub bg_color: Option<Color>,
@@ -147,6 +148,7 @@ impl Field {
             clamp_to_screen: false,
             clamp_to_parent: false,
             grab_pointer: false,
+            closes_popup: false,
             bg_color: None,
             bg_hover: None,
             bg_pressed: None,
@@ -179,13 +181,15 @@ impl Field {
         Ok(f)
     }
 
-    /// Задать внутренний прямоугольник-вырез (например, клиентское окно в WM),
-    /// который не нужно заливать фоном и отправлять в X11.
     pub fn set_clip_hole(&mut self, hole: Option<Rect>) {
         if self.clip_hole != hole {
             self.clip_hole = hole;
             self.dirty = true;
         }
+    }
+
+    pub fn set_closes_popup(&mut self, closes: bool) {
+        self.closes_popup = closes;
     }
 
     // ---- API блокировки drag ----

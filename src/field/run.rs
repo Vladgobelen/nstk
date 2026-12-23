@@ -5,10 +5,10 @@ use std::rc::Rc;
 
 use crate::field::{Field, Invalidate, Theme};
 use crate::geometry::Rect;
+use crate::x11::keyboard::{decode_key_event, KeyEvent};
 use crate::x11::X11Backend;
 
 impl Field {
-    /// Обработать одно X11-событие для этого окна. Возвращает `true`, если событие обработано.
     pub fn handle_event(
         &mut self,
         ev: &x11rb::protocol::Event,
@@ -54,7 +54,7 @@ impl Field {
                 }
                 let (ax, ay) = (e.root_x as i32, e.root_y as i32);
                 self.last_cursor = (ax, ay);
-                let (lx, ly) = (ax - self.x, ay - self.y);
+                let (lx, ly) = (e.event_x as i32, e.event_y as i32);
 
                 let is_drag = self.handle_press(lx, ly, e.detail);
                 if !is_drag && self.handle_click(lx, ly, e.detail) {
@@ -72,7 +72,7 @@ impl Field {
                     self.invalidate(Invalidate::SelfOnly);
                     true
                 } else if Some(e.event) == cur_win_id {
-                    let (lx, ly) = (ax - self.x, ay - self.y);
+                    let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                     if self.handle_hover(lx, ly) {
                         self.invalidate(Invalidate::SelfOnly);
                     }
@@ -87,16 +87,8 @@ impl Field {
                 Some(e.event) == cur_win_id
             }
             x11rb::protocol::Event::KeyPress(e) => {
-                if Some(e.event) != cur_win_id {
-                    return false;
-                }
-                let ch = match e.detail {
-                    65 => ' ',
-                    36 => '\n',
-                    9 => '\t',
-                    _ => '\0',
-                };
-                if ch != '\0' && self.handle_key(ch, e.state.into()) {
+                let key = decode_key_event(e);
+                if key != KeyEvent::Unknown && self.handle_key_event(key, e.state.into()) {
                     self.invalidate(Invalidate::SelfOnly);
                     true
                 } else {
@@ -107,7 +99,6 @@ impl Field {
         }
     }
 
-    /// Стандартный цикл событий окна: poll + poll_event + handle_event + render.
     pub fn run(
         &mut self,
         x11: Rc<X11Backend>,
