@@ -27,9 +27,14 @@ impl FontFace {
         face.get_char_index(ch as usize).is_some()
     }
 
-    fn ensure_size(face: &mut freetype::Face, size: f32) {
-        let px = (size * 64.0).round() as isize;
-        let _ = face.set_char_size(px, 0, 0, 0);
+    fn ensure_size(&self, face: &mut freetype::Face, size: f32) {
+        let bits = size.to_bits();
+        let mut last = self.last_size_bits.lock().unwrap();
+        if *last != bits {
+            let px = (size * 64.0).round() as isize;
+            let _ = face.set_char_size(px, 0, 0, 0);
+            *last = bits;
+        }
     }
 
     fn rasterize(&self, ch: char, size: f32) -> (GlyphMetrics, Vec<u8>) {
@@ -43,13 +48,7 @@ impl FontFace {
         }
 
         let mut face = self.face.lock().unwrap();
-        {
-            let mut last = self.last_size_bits.lock().unwrap();
-            if *last != key.1 {
-                Self::ensure_size(&mut face, size);
-                *last = key.1;
-            }
-        }
+        self.ensure_size(&mut face, size);
 
         let (metrics, coverage) = match face.load_char(ch as usize, LoadFlag::RENDER) {
             Ok(()) => {
@@ -91,7 +90,7 @@ impl FontFace {
 
     fn line_height(&self, size: f32) -> f32 {
         let mut face = self.face.lock().unwrap();
-        Self::ensure_size(&mut face, size);
+        self.ensure_size(&mut face, size);
         match face.size_metrics() {
             Some(m) => m.height as f32 / 64.0,
             None => size * 1.2,
@@ -100,7 +99,7 @@ impl FontFace {
 
     fn ascent(&self, size: f32) -> f32 {
         let mut face = self.face.lock().unwrap();
-        Self::ensure_size(&mut face, size);
+        self.ensure_size(&mut face, size);
         match face.size_metrics() {
             Some(m) => m.ascender as f32 / 64.0,
             None => size * 0.8,

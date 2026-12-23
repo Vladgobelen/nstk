@@ -9,7 +9,7 @@ use nstk::color::Color;
 use nstk::field::{apply_alpha, Field, Invalidate, Theme};
 use nstk::font::Font;
 use nstk::geometry::Rect;
-use nstk::popup_menu::{PopupMenu, PopupMenuItem, PopupStyle};
+use nstk::popup_menu::{MenuActionKind, PopupMenu, PopupMenuItem, PopupStyle};
 use nstk::x11::window::WindowType;
 use nstk::x11::X11Backend;
 
@@ -54,9 +54,9 @@ fn radii_for(edge: Edge, r: i32) -> (i32, i32, i32, i32) {
 
 fn install_panel_draw(panel: &mut Field, edge: Edge) {
     let radii = radii_for(edge, PANEL_RADIUS);
-    panel.on_draw = Some(Rc::new(move |buf, area, _theme, alpha| {
+    panel.set_on_draw(move |buf, area, _theme, alpha| {
         buf.fill_rounded_rect(area, radii, apply_alpha(PANEL_BG, alpha));
-    }));
+    });
 }
 
 fn apply_edge(panel: &mut Field, edge: Edge, sw: i32, sh: i32) {
@@ -82,7 +82,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Rc::clone(&x11),
         WindowType::Dock,
         false,
-        0, sh - THICKNESS, sw as u16, THICKNESS as u16,
+        0,
+        sh - THICKNESS,
+        sw as u16,
+        THICKNESS as u16,
     )?;
     panel.set_title("Panel")?;
     panel.set_clamp_to_screen(true);
@@ -138,16 +141,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let (rx, ry) = (e.root_x as i32, e.root_y as i32);
                         if e.detail == 3 {
                             let items = vec![
-                                PopupMenuItem::new("Пункт 1", || println!("item 1")),
-                                PopupMenuItem::new("Пункт 2", || println!("item 2")),
-                                PopupMenuItem::new("Пункт 3", || println!("item 3")),
+                                PopupMenuItem::new("Пункт 1", MenuActionKind::Run("item 1".into())),
+                                PopupMenuItem::new("Пункт 2", MenuActionKind::Run("item 2".into())),
+                                PopupMenuItem::new("Пункт 3", MenuActionKind::Run("item 3".into())),
                             ];
                             let style = PopupStyle {
                                 window_radius: radii_for(current_edge, MENU_RADIUS),
                                 item_radius: radii_for(current_edge, ITEM_RADIUS),
                                 ..Default::default()
                             };
-                            let mut m = PopupMenu::new(items).with_style(style);
+                            let mut m = PopupMenu::new(items)
+                                .with_style(style)
+                                .with_executor(|act| {
+                                    if let MenuActionKind::Run(msg) = act {
+                                        println!("{msg}");
+                                    }
+                                });
                             if m.open(Rc::clone(&x11), rx, ry, screen_rect).is_ok() {
                                 menu = Some(m);
                             }
@@ -189,7 +198,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             }
                         }
                     }
-                    let _ = e;
                 }
                 x11rb::protocol::Event::Expose(e) => {
                     if Some(e.window) == panel.window_id() {

@@ -72,9 +72,17 @@ impl Button {
         F: FnMut(&mut Field, i32, i32, u8) + 'static,
     {
         self.field.set_on_click(move |field, x, y, b| {
-            field.set_pressed(false);
             f(field, x, y, b);
         });
+        self
+    }
+
+    /// Установить свой колбэк отжатия.
+    pub fn set_on_release<F>(&mut self, f: F) -> &mut Self
+    where
+        F: FnMut(&mut Field, i32, i32, u8) + 'static,
+    {
+        self.field.set_on_release(f);
         self
     }
 

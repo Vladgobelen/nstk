@@ -8,7 +8,7 @@ use nstk::color::Color;
 use nstk::field::{Field, Invalidate, TextAnchor, Theme};
 use nstk::font::Font;
 use nstk::geometry::Rect;
-use nstk::popup_menu::{PopupMenu, PopupMenuItem};
+use nstk::popup_menu::{MenuActionKind, PopupMenu, PopupMenuItem};
 use nstk::x11::window::WindowType;
 use nstk::x11::X11Backend;
 
@@ -91,11 +91,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 }
                             } else {
                                 let items = vec![
-                                    PopupMenuItem::new("Пункт 1", || println!("[demo] item 1")),
-                                    PopupMenuItem::new("Пункт 2", || println!("[demo] item 2")),
-                                    PopupMenuItem::new("Пункт 3", || println!("[demo] item 3")),
+                                    PopupMenuItem::new("Пункт 1", MenuActionKind::Run("[demo] item 1".into())),
+                                    PopupMenuItem::new("Пункт 2", MenuActionKind::Run("[demo] item 2".into())),
+                                    PopupMenuItem::new("Пункт 3", MenuActionKind::Run("[demo] item 3".into())),
                                 ];
-                                let mut m = PopupMenu::new(items);
+                                let mut m = PopupMenu::new(items).with_executor(|act| {
+                                    if let MenuActionKind::Run(msg) = act {
+                                        println!("{msg}");
+                                    }
+                                });
                                 if let Err(e) = m.open(Rc::clone(&x11), rx, ry, screen_rect) {
                                     eprintln!("[demo] menu open error: {e}");
                                 } else {

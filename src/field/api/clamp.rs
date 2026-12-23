@@ -77,9 +77,9 @@ impl Field {
         if self.bounds != bounds {
             self.bounds = bounds;
             self.clamp_self();
-            let self_rect = self.rect();
+            let local_rect = Rect::new(0, 0, self.w, self.h);
             for child in &mut self.children {
-                child.layout(self_rect);
+                child.layout(local_rect);
             }
             self.dirty = true;
         }

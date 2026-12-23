@@ -11,17 +11,33 @@ use nstk::color::Color;
 use nstk::field::{apply_alpha, Field, Invalidate, TextAnchor, Theme};
 use nstk::font::Font;
 use nstk::geometry::Rect;
-use nstk::popup_menu::{PopupMenu, PopupMenuItem, PopupStyle};
+use nstk::popup_menu::{MenuActionKind, PopupMenu, PopupMenuItem, PopupStyle};
 use nstk::x11::window::WindowType;
 use nstk::x11::X11Backend;
+use nstk::{Button, ButtonStyle};
+
+fn lighten(c: Color, d: i16) -> Color {
+    let a = ((c.0 >> 24) & 0xFF) as u8;
+    let r = (((c.0 >> 16) & 0xFF) as i16 + d).clamp(0, 255) as u8;
+    let g = (((c.0 >> 8) & 0xFF) as i16 + d).clamp(0, 255) as u8;
+    let b = ((c.0 & 0xFF) as i16 + d).clamp(0, 255) as u8;
+    Color::rgba(r, g, b, a)
+}
 
 fn make_box(x: i32, y: i32, w: i32, h: i32, label: &str, color: Color) -> Field {
-    let mut f = Field::new(x, y, w, h);
-    f.on_draw = Some(Rc::new(move |buf, area, _theme, alpha| {
-        buf.fill_rounded_rect(area, (6, 6, 6, 6), apply_alpha(color, alpha));
-        buf.draw_rounded_border(area, (6, 6, 6, 6), 1, apply_alpha(Color::WHITE, alpha));
-    }));
-    f.set_text(label);
+    let style = ButtonStyle {
+        bg: color,
+        bg_hover: lighten(color, 25),
+        bg_pressed: lighten(color, -25),
+        text: Color::WHITE,
+        border: Some(Color::WHITE),
+        border_hover: Some(Color::rgb(0xC0, 0xE0, 0xFF)),
+        border_pressed: Some(Color::rgb(0xFF, 0xE0, 0x60)),
+        border_width: 1,
+        border_radius: (6, 6, 6, 6),
+    };
+    let btn = Button::new(x, y, w, h, label, style);
+    let mut f = btn.into_field();
     f.set_text_anchor(TextAnchor::Center { padding: 4 });
     f.set_text_size(12.0);
     f.set_text_color(Color::WHITE);
@@ -59,15 +75,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     main.set_title("NSTK - Popup Menu Showcase")?;
     main.set_clamp_to_screen(true);
     main.set_bounds(Some(screen_rect));
-    main.on_draw = Some(Rc::new(
+    main.set_on_draw(
         |buf: &mut PixelBuffer, area: Rect, _theme: &Theme, alpha: f32| {
             buf.fill_rect(area, apply_alpha(Color::rgb(0x1E, 0x1E, 0x28), alpha));
         },
-    ));
+    );
 
     let boxes_data = [
         ("1. Только пункты\n(дефолт)", Color::rgb(0x30, 0x80, 0x30), 50, 50),
-        ("2. Плюс размеры\n(width, item_h)", Color::rgb(0x80, 0x80, 0x30), 300, 50),
+        ("2. Плюс размеры\n(шире и крупнее)", Color::rgb(0x80, 0x80, 0x30), 300, 50),
         ("3. Плюс стиль\n(цвета фона)", Color::rgb(0x80, 0x30, 0x80), 550, 50),
         ("4. Плюс иконки\nи шорткаты", Color::rgb(0x30, 0x80, 0x80), 50, 250),
         ("5. Всё вместе\n(разные углы окна и кнопок)", Color::rgb(0x80, 0x30, 0x30), 300, 250),
@@ -80,76 +96,89 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         buttons.push((x, y));
     }
 
-    main.show()?;
-    main.invalidate(Invalidate::Recursive);
+    let exec = |act: &MenuActionKind| {
+        if let MenuActionKind::Run(msg) = act {
+            println!("{msg}");
+        }
+    };
 
     let build_menu = |index: usize| -> PopupMenu {
         match index {
             0 => {
                 let items = vec![
-                    PopupMenuItem::new("Открыть", || println!("1: Открыть")),
-                    PopupMenuItem::new("Сохранить", || println!("1: Сохранить")),
-                    PopupMenuItem::new("Выйти", || println!("1: Выйти")),
+                    PopupMenuItem::new("Открыть", MenuActionKind::Run("1: Открыть".into())),
+                    PopupMenuItem::new("Сохранить", MenuActionKind::Run("1: Сохранить".into())),
+                    PopupMenuItem::new("Выйти", MenuActionKind::Run("1: Выйти".into())),
                 ];
-                PopupMenu::new(items)
+                PopupMenu::new(items).with_executor(exec)
             }
             1 => {
                 let items = vec![
-                    PopupMenuItem::new("Открыть", || println!("2: Открыть")),
-                    PopupMenuItem::new("Сохранить", || println!("2: Сохранить")),
-                    PopupMenuItem::new("Выйти", || println!("2: Выйти")),
+                    PopupMenuItem::new("Открыть", MenuActionKind::Run("2: Открыть".into())),
+                    PopupMenuItem::new("Сохранить", MenuActionKind::Run("2: Сохранить".into())),
+                    PopupMenuItem::new("Выйти", MenuActionKind::Run("2: Выйти".into())),
                 ];
-                PopupMenu::new(items).with_width(200).with_item_size(30, 8)
+                PopupMenu::new(items)
+                    .with_width(320)
+                    .with_item_size(46, 12)
+                    .with_executor(exec)
             }
             2 => {
                 let items = vec![
-                    PopupMenuItem::new("Открыть", || println!("3: Открыть")),
-                    PopupMenuItem::new("Сохранить", || println!("3: Сохранить")),
-                    PopupMenuItem::new("Выйти", || println!("3: Выйти")),
+                    PopupMenuItem::new("Открыть", MenuActionKind::Run("3: Открыть".into())),
+                    PopupMenuItem::new("Сохранить", MenuActionKind::Run("3: Сохранить".into())),
+                    PopupMenuItem::new("Выйти", MenuActionKind::Run("3: Выйти".into())),
                 ];
-                PopupMenu::new(items).with_style(PopupStyle {
-                    bg: Color::rgb(0x50, 0x20, 0x40),
-                    bg_hover: Color::rgb(0x80, 0x30, 0x60),
-                    bg_pressed: Color::rgb(0x60, 0x20, 0x50),
-                    text_color: Color::rgb(0xFF, 0xD0, 0xE0),
-                    border: Color::rgb(0xA0, 0x50, 0x80),
-                    ..Default::default()
-                })
+                PopupMenu::new(items)
+                    .with_style(PopupStyle {
+                        bg: Color::rgb(0x50, 0x20, 0x40),
+                        bg_hover: Color::rgb(0x80, 0x30, 0x60),
+                        bg_pressed: Color::rgb(0x60, 0x20, 0x50),
+                        text_color: Color::rgb(0xFF, 0xD0, 0xE0),
+                        border: Color::rgb(0xA0, 0x50, 0x80),
+                        ..Default::default()
+                    })
+                    .with_executor(exec)
             }
             3 => {
                 let items = vec![
-                    PopupMenuItem::new("Открыть", || println!("4: Открыть"))
+                    PopupMenuItem::new("Открыть", MenuActionKind::Run("4: Открыть".into()))
                         .with_icon(16, 16, dummy_icon(Color::rgb(0x30, 0x80, 0x30)))
                         .with_shortcut("Ctrl+O"),
-                    PopupMenuItem::new("Сохранить", || println!("4: Сохранить"))
+                    PopupMenuItem::new("Сохранить", MenuActionKind::Run("4: Сохранить".into()))
                         .with_icon(16, 16, dummy_icon(Color::rgb(0x30, 0x30, 0x80)))
                         .with_shortcut("Ctrl+S"),
-                    PopupMenuItem::new("Выйти", || println!("4: Выйти"))
+                    PopupMenuItem::new("Выйти", MenuActionKind::Run("4: Выйти".into()))
                         .with_icon(16, 16, dummy_icon(Color::rgb(0x80, 0x30, 0x30)))
                         .with_shortcut("Alt+F4"),
                 ];
-                PopupMenu::new(items).with_width(220).with_item_size(36, 6)
+                PopupMenu::new(items)
+                    .with_width(220)
+                    .with_item_size(36, 6)
+                    .with_executor(exec)
             }
             4 => {
                 let items = vec![
-                    PopupMenuItem::new("Новый файл", || println!("5: Новый файл"))
+                    PopupMenuItem::new("Новый файл", MenuActionKind::Run("5: Новый файл".into()))
                         .with_icon(16, 16, dummy_icon(Color::rgb(0x30, 0xFF, 0x30)))
                         .with_shortcut("Ctrl+N"),
-                    PopupMenuItem::new("Открыть", || println!("5: Открыть"))
+                    PopupMenuItem::new("Открыть", MenuActionKind::Run("5: Открыть".into()))
                         .with_icon(16, 16, dummy_icon(Color::rgb(0x30, 0x30, 0xFF)))
                         .with_shortcut("Ctrl+O"),
                     PopupMenuItem::separator(),
-                    PopupMenuItem::new("Сохранить как...", || println!("5: Сохранить как"))
-                        .with_icon(16, 16, dummy_icon(Color::rgb(0xFF, 0xFF, 0x30)))
-                        .with_shortcut("Ctrl+Shift+S"),
+                    PopupMenuItem::new(
+                        "Сохранить как...",
+                        MenuActionKind::Run("5: Сохранить как".into()),
+                    )
+                    .with_icon(16, 16, dummy_icon(Color::rgb(0xFF, 0xFF, 0x30)))
+                    .with_shortcut("Ctrl+Shift+S"),
                     PopupMenuItem::separator(),
-                    PopupMenuItem::new("Выйти", || println!("5: Выйти"))
+                    PopupMenuItem::new("Выйти", MenuActionKind::Run("5: Выйти".into()))
                         .with_icon(16, 16, dummy_icon(Color::rgb(0xFF, 0x30, 0x30)))
                         .with_shortcut("Alt+F4"),
                 ];
                 PopupMenu::new(items)
                     .with_width(260)
-                    .with_height(240)
                     .with_item_size(32, 4)
                     .with_style(PopupStyle {
                         bg: Color::rgb(0x20, 0x25, 0x30),
@@ -159,15 +188,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         border: Color::rgb(0x60, 0x70, 0x80),
                         border_hover: Color::rgb(0xFF, 0xFF, 0xFF),
                         border_width: 2,
-                        
-                        // ОКНО: скруглено только TL и BR
                         window_radius: (16, 0, 16, 0),
-                        
-                        // КНОПКИ: скруглены только TR и BL
                         item_radius: (0, 8, 0, 8),
-                        
                         text_anchor: TextAnchor::TopLeft { padding: 8 },
                     })
+                    .with_executor(exec)
             }
             _ => unreachable!(),
         }
@@ -186,6 +211,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fd = x11.as_raw_fd();
     let main_id = main.window_id();
     main.layout(Rect::new(0, 0, main.w, main.h));
+    main.render(&theme);
+    main.clear_dirty();
+    main.show()?;
 
     loop {
         let mut fds = [nix::poll::PollFd::new(
@@ -205,45 +233,44 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             match ev {
                 x11rb::protocol::Event::ButtonPress(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-
-                    if e.detail == 3 {
-                        let mut hit_idx = None;
-                        for (i, (bx, by)) in buttons.iter().enumerate() {
-                            if ax >= main.x + bx && ax < main.x + bx + 200
-                                && ay >= main.y + by && ay < main.y + by + 80
-                            {
-                                hit_idx = Some(i);
-                                break;
-                            }
-                        }
-
-                        if let Some(idx) = hit_idx {
-                            menu = build_menu(idx);
-                            menu.open(Rc::clone(&x11), ax, ay, screen_rect)?;
-                        }
-                        continue;
-                    }
-
                     if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+
+                        if e.detail == 3 {
+                            let mut hit_idx = None;
+                            for (i, (bx, by)) in buttons.iter().enumerate() {
+                                if lx >= *bx && lx < *bx + 200 && ly >= *by && ly < *by + 80 {
+                                    hit_idx = Some(i);
+                                    break;
+                                }
+                            }
+
+                            if let Some(idx) = hit_idx {
+                                menu = build_menu(idx);
+                                menu.open(Rc::clone(&x11), ax, ay, screen_rect)?;
+                            }
+                            continue;
+                        }
+
                         let _ = main.handle_press(lx, ly, e.detail);
                         if main.handle_click(lx, ly, e.detail) {
-                            main.invalidate(Invalidate::SelfOnly);
+                            main.invalidate(Invalidate::Recursive);
                         }
                     }
                 }
                 x11rb::protocol::Event::MotionNotify(e) => {
                     if Some(e.event) == main_id {
-                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                        let (lx, ly) = (ax - main.x, ay - main.y);
+                        let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                         if main.handle_hover(lx, ly) {
-                            main.invalidate(Invalidate::SelfOnly);
+                            main.invalidate(Invalidate::Recursive);
                         }
                     }
                 }
                 x11rb::protocol::Event::ButtonRelease(e) => {
-                    main.handle_release(e.detail);
+                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                    main.handle_release(e.detail, ax, ay, Some(&theme));
+                    main.invalidate(Invalidate::Recursive);
                 }
                 x11rb::protocol::Event::Expose(e) => {
                     if Some(e.window) == main_id {

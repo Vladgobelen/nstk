@@ -1,9 +1,6 @@
-//! Окно и кнопка — раздельно, кнопка строго через `nstk::button`.
-//! `make_window()` создаёт окно, `make_button()` — `Button` из
-//! `src/button/widget.rs`, затем `into_field()`.
-//!
-//! Запуск: cargo run --example button_only
+//! Окно и кнопка — раздельно, кнопка через `nstk::button` без таймаутов.
 
+use std::os::fd::BorrowedFd;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -16,7 +13,6 @@ use nstk::geometry::Rect;
 use nstk::x11::window::WindowType;
 use nstk::x11::X11Backend;
 
-/// Создать главное окно (без детей).
 fn make_window(
     x11: &Rc<X11Backend>,
     x: i32,
@@ -38,15 +34,8 @@ fn make_window(
     Ok(win)
 }
 
-/// Создать кнопку строго через `Button`/`ButtonStyle`.
-/// Возвращает `Field` (результат `Button::into_field`).
 fn make_button(label: &str) -> Field {
-    let btn = Button::new(
-        0, 0, 200, 60,
-        label,
-        ButtonStyle::default(),
-    );
-
+    let btn = Button::new(0, 0, 200, 60, label, ButtonStyle::default());
     let mut field = btn.into_field();
     field.set_anchor(Anchor::CENTER);
     field.set_offset_px(0, 0);
@@ -59,18 +48,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (sw, sh) = x11.screen_size();
     let (sw, sh) = (sw as i32, sh as i32);
 
-    // ---- Окно ----
-    let mut main = make_window(
-        &x11,
-        (sw - 800) / 2,
-        (sh - 600) / 2,
-        800,
-        600,
-    )?;
-
-    // ---- Кнопка (через nstk::button) ----
-    let button = make_button("Кнопка");
-    main.add_child(button);
+    let mut main = make_window(&x11, (sw - 800) / 2, (sh - 600) / 2, 800, 600)?;
+    main.add_child(make_button("Кнопка"));
 
     main.show()?;
     main.invalidate(Invalidate::Recursive);
@@ -88,7 +67,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     main.render(&theme);
     main.clear_dirty();
 
-    // ---- Цикл событий ----
     let fd = x11.as_raw_fd();
     let main_id = main.window_id();
     let mut last_mouse = (0i32, 0i32);
@@ -96,7 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     loop {
         let mut fds = [nix::poll::PollFd::new(
-            unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) },
+            unsafe { BorrowedFd::borrow_raw(fd) },
             nix::poll::PollFlags::POLLIN,
         )];
         match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
@@ -115,8 +93,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 x11rb::protocol::Event::ConfigureNotify(e) => {
                     if Some(e.window) == main_id {
                         main.sync_geometry(
-                            e.x as i32, e.y as i32,
-                            e.width as i32, e.height as i32,
+                            e.x as i32,
+                            e.y as i32,
+                            e.width as i32,
+                            e.height as i32,
                         );
                         let (w, h) = (main.w, main.h);
                         main.layout(Rect::new(0, 0, w, h));
@@ -126,12 +106,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let (ax, ay) = (e.root_x as i32, e.root_y as i32);
                     last_mouse = (ax, ay);
                     if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
+                        let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                         let is_drag = main.handle_press(lx, ly, e.detail);
-                        if !is_drag {
-                            if main.handle_click(lx, ly, e.detail) {
-                                main.invalidate(Invalidate::SelfOnly);
-                            }
+                        if !is_drag && main.handle_click(lx, ly, e.detail) {
+                            main.invalidate(Invalidate::SelfOnly);
                         }
                         if !grabbing {
                             if let Some(id) = main_id {
@@ -149,7 +127,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if main.handle_motion(dx, dy, ax, ay) {
                         main.invalidate(Invalidate::SelfOnly);
                     } else if Some(e.event) == main_id || grabbing {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
+                        let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                         if main.handle_hover(lx, ly) {
                             main.invalidate(Invalidate::SelfOnly);
                         }

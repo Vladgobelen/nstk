@@ -41,9 +41,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     main.set_title("NSTK - UTF-8 Demo")?;
     main.set_clamp_to_screen(true);
     main.set_bounds(Some(screen_rect));
-    main.on_draw = Some(Rc::new(|buf, area, _theme, alpha| {
+    main.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rect(area, apply_alpha(Color::rgb(0x1E, 0x1E, 0x28), alpha));
-        // Сетка для наглядности.
         let grid = apply_alpha(Color::rgb(0x2A, 0x2A, 0x38), alpha);
         let mut x = area.x;
         while x < area.right() {
@@ -55,13 +54,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             buf.fill_rect(Rect::new(area.x, y, area.w, 1), grid);
             y += 40;
         }
-    }));
+    });
 
     // ---- Заголовок ----
     let mut title = Field::new(0, 0, 820, 44);
-    title.on_draw = Some(Rc::new(|buf, area, _theme, alpha| {
+    title.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rect(area, apply_alpha(Color::rgb(0x2A, 0x3A, 0x5A), alpha));
-    }));
+    });
     title.set_text("UTF-8 DEMO — латиница / кириллица / стрелки / эмодзи / fallback");
     title.set_text_anchor(TextAnchor::Center { padding: 4 });
     title.set_text_size(15.0);
@@ -110,7 +109,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut y = 50;
     for (header, body, size, color) in sections {
-        // Заголовок секции.
         let mut h = Field::new(10, y, 800, 22);
         h.set_text(*header);
         h.set_text_anchor(TextAnchor::TopLeft { padding: 0 });
@@ -119,7 +117,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         main.add_child(h);
         y += 22;
 
-        // Тело секции: считаем высоту по числу строк.
         let n_lines = body.split('\n').count() as i32;
         let line_h = (size * 1.4).ceil() as i32;
         let body_h = n_lines * line_h + 8;
@@ -135,10 +132,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ---- Узкая кнопка с длинным кириллическим текстом (text_fit) ----
     let mut fit_btn = Field::new(10, y, 200, 50);
-    fit_btn.on_draw = Some(Rc::new(|buf, area, _theme, alpha| {
+    fit_btn.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rounded_rect(area, (6, 6, 6, 6), apply_alpha(Color::rgb(0x50, 0x30, 0x60), alpha));
         buf.draw_rounded_border(area, (6, 6, 6, 6), 1, apply_alpha(Color::rgb(0x80, 0x60, 0xA0), alpha));
-    }));
+    });
     fit_btn.set_text("Открыть новый документ (text_fit)");
     fit_btn.set_text_anchor(TextAnchor::Center { padding: 6 });
     fit_btn.set_text_size(0.0);
@@ -148,10 +145,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ---- Узкая кнопка с эмодзи (text_fit, one_line) ----
     let mut emoji_btn = Field::new(220, y, 200, 50);
-    emoji_btn.on_draw = Some(Rc::new(|buf, area, _theme, alpha| {
+    emoji_btn.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rounded_rect(area, (6, 6, 6, 6), apply_alpha(Color::rgb(0x30, 0x50, 0x30), alpha));
         buf.draw_rounded_border(area, (6, 6, 6, 6), 1, apply_alpha(Color::rgb(0x60, 0xA0, 0x60), alpha));
-    }));
+    });
     emoji_btn.set_text("🔊 Звук вкл. 🎧");
     emoji_btn.set_text_anchor(TextAnchor::Center { padding: 6 });
     emoji_btn.set_text_size(0.0);
@@ -161,10 +158,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ---- Узкая кнопка с кириллицей фиксированного размера (перенос) ----
     let mut wrap_btn = Field::new(430, y, 200, 50);
-    wrap_btn.on_draw = Some(Rc::new(|buf, area, _theme, alpha| {
+    wrap_btn.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rounded_rect(area, (6, 6, 6, 6), apply_alpha(Color::rgb(0x50, 0x30, 0x30), alpha));
         buf.draw_rounded_border(area, (6, 6, 6, 6), 1, apply_alpha(Color::rgb(0xA0, 0x60, 0x60), alpha));
-    }));
+    });
     wrap_btn.set_text("Сохранить все изменения (перенос по словам)");
     wrap_btn.set_text_anchor(TextAnchor::Center { padding: 4 });
     wrap_btn.set_text_size(12.0);
@@ -178,9 +175,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     hint.set_text_size(11.0);
     hint.set_text_color(Color::rgb(0x80, 0x80, 0x90));
     main.add_child(hint);
-
-    main.show()?;
-    main.invalidate(Invalidate::Recursive);
 
     // ---- Шрифт с fallback-цепочкой ----
     let font = load_font()?;
@@ -223,6 +217,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut last_mouse = (0i32, 0i32);
 
     main.layout(Rect::new(0, 0, main.w, main.h));
+    main.render(&theme);
+    main.clear_dirty();
+    main.show()?;
 
     loop {
         let mut fds = [nix::poll::PollFd::new(
@@ -255,7 +252,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let (ax, ay) = (e.root_x as i32, e.root_y as i32);
                     last_mouse = (ax, ay);
                     if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
+                        let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                         let is_drag = main.handle_press(lx, ly, e.detail);
                         if !is_drag && main.handle_click(lx, ly, e.detail) {
                             main.invalidate(Invalidate::SelfOnly);
@@ -271,7 +268,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if main.handle_motion(dx, dy, ax, ay) {
                         main.invalidate(Invalidate::SelfOnly);
                     } else if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
+                        let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                         if main.handle_hover(lx, ly) {
                             main.invalidate(Invalidate::SelfOnly);
                         }

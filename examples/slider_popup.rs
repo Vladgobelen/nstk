@@ -39,9 +39,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     main.set_title("NSTK - Slider in Popup")?;
     main.set_clamp_to_screen(true);
     main.set_bounds(Some(screen_rect));
-    main.on_draw = Some(Rc::new(|buf, area, _theme, alpha| {
+    main.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rect(area, apply_alpha(Color::rgb(0x1E, 0x1E, 0x28), alpha));
-        // Сетка для наглядности.
         let grid = apply_alpha(Color::rgb(0x2A, 0x2A, 0x38), alpha);
         let mut x = area.x;
         while x < area.right() {
@@ -53,7 +52,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             buf.fill_rect(Rect::new(area.x, y, area.w, 1), grid);
             y += 40;
         }
-    }));
+    });
     main.set_text("ПКМ — открыть попап со слайдером");
     main.set_text_anchor(TextAnchor::Center { padding: 4 });
     main.set_text_size(16.0);
@@ -73,11 +72,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let applied_value = Rc::new(Cell::new(50.0f64));
     let applied_dirty = Rc::new(Cell::new(false));
 
-    main.show()?;
-    main.invalidate(Invalidate::Recursive);
-
     let mut popup: Option<Field> = None;
-    // Хэндл на внутреннюю метку значения, чтобы обновлять её из on_change.
     let mut popup_value_label_idx: Option<usize> = None;
     let popup_value: Rc<Cell<f64>> = Rc::new(Cell::new(50.0));
     let popup_value_dirty: Rc<Cell<bool>> = Rc::new(Cell::new(false));
@@ -95,6 +90,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut last_mouse = (0i32, 0i32);
 
     main.layout(Rect::new(0, 0, main.w, main.h));
+    main.render(&theme);
+    main.clear_dirty();
+    main.show()?;
 
     loop {
         let mut fds = [nix::poll::PollFd::new(
@@ -120,15 +118,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
 
             if is_popup_ev {
+                let mut close_popup = false;
                 if let Some(p) = popup.as_mut() {
                     match ev {
                         x11rb::protocol::Event::ButtonPress(e) => {
                             let (ax, ay) = (e.root_x as i32, e.root_y as i32);
                             last_mouse = (ax, ay);
-                            let (lx, ly) = (ax - p.x, ay - p.y);
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                             let is_drag = p.handle_press(lx, ly, e.detail);
                             if !is_drag && p.handle_click(lx, ly, e.detail) {
                                 p.invalidate(Invalidate::SelfOnly);
+                            }
+                            if !p.visible {
+                                close_popup = true;
                             }
                         }
                         x11rb::protocol::Event::MotionNotify(e) => {
@@ -136,7 +138,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             let dx = ax - last_mouse.0;
                             let dy = ay - last_mouse.1;
                             last_mouse = (ax, ay);
-                            let (lx, ly) = (ax - p.x, ay - p.y);
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                             if p.handle_motion(dx, dy, ax, ay) {
                                 p.invalidate(Invalidate::SelfOnly);
                             } else if p.handle_hover(lx, ly) {
@@ -146,6 +148,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         x11rb::protocol::Event::ButtonRelease(e) => {
                             let (ax, ay) = (e.root_x as i32, e.root_y as i32);
                             p.handle_release(e.detail, ax, ay, Some(&theme));
+                            p.invalidate(Invalidate::SelfOnly);
                         }
                         x11rb::protocol::Event::Expose(e) => {
                             if Some(e.window) == popup_id {
@@ -159,6 +162,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                         _ => {}
                     }
+                }
+                if close_popup {
+                    popup = None;
+                    popup_value_label_idx = None;
                 }
                 continue;
             }
@@ -212,7 +219,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         p.set_clamp_to_screen(true);
                         p.set_bounds(Some(screen_rect));
                         p.set_grab_pointer(true);
-                        p.on_draw = Some(Rc::new(|buf, area, _theme, alpha| {
+                        p.set_on_draw(|buf, area, _theme, alpha| {
                             buf.fill_rounded_rect(
                                 area,
                                 (8, 8, 8, 8),
@@ -224,7 +231,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 1,
                                 apply_alpha(Color::rgb(0x60, 0x60, 0x80), alpha),
                             );
-                        }));
+                        });
 
                         // Заголовок.
                         let mut cap = Field::new(PAD, PAD, POPUP_W - 2 * PAD, 22);
@@ -265,16 +272,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             eprintln!("[popup] change {v:.0}");
                         });
 
-                        // on_release: пишем в applied_value.
+                        // Вешаем on_release на Field слайдера, чтобы он не потерялся после into_field().
+                        let mut slider_field = slider.into_field();
+                        let pv_rel = Rc::clone(&popup_value);
                         let av = Rc::clone(&applied_value);
                         let ad = Rc::clone(&applied_dirty);
-                        slider.set_on_release(move |v| {
+                        slider_field.set_on_release(move |_f, _x, _y, _b| {
+                            let v = pv_rel.get();
                             av.set(v);
                             ad.set(true);
                             eprintln!("[popup] applied {v:.0}");
                         });
 
-                        p.add_child(slider.into_field());
+                        p.add_child(slider_field);
 
                         popup_value_label_idx = Some(val_idx);
 
@@ -285,9 +295,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let cy = ay.clamp(screen_rect.y, screen_rect.y + max_y);
                         p.set_position(cx, cy);
                         p.apply_geometry()?;
-                        p.show()?;
-                        p.invalidate(Invalidate::Recursive);
                         p.layout(Rect::new(0, 0, p.w, p.h));
+                        p.render(&theme);
+                        p.clear_dirty();
+                        p.show()?;
 
                         popup = Some(p);
                         continue;
@@ -303,7 +314,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         continue;
                     }
 
-                    let (lx, ly) = (ax - main.x, ay - main.y);
+                    let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                     let is_drag = main.handle_press(lx, ly, e.detail);
                     if !is_drag && main.handle_click(lx, ly, e.detail) {
                         main.invalidate(Invalidate::SelfOnly);
@@ -318,7 +329,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if main.handle_motion(dx, dy, ax, ay) {
                         main.invalidate(Invalidate::SelfOnly);
                     } else if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
+                        let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                         if main.handle_hover(lx, ly) {
                             main.invalidate(Invalidate::SelfOnly);
                         }

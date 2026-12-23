@@ -1,5 +1,5 @@
 === NSTK project dump ===
-=== Generated: Ср 23 дек 2026 13:59:13 +07 ===
+=== Generated: Ср 23 дек 2026 20:26:26 +07 ===
 === Root: /home/diver/sources/RUST/NSDE/nstk ===
 
 
@@ -27,8 +27,8 @@ freetype-rs = { version = "0.38.0", features = ["bundled"] }
 //! Демо привязок: 9 якорей, scale по осям, offset px/frac, вложенность, пропорции, клавиатура.
 
 use std::rc::Rc;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use nstk::color::Color;
 use nstk::field::anchor::{Anchor, HAlign, OffsetX, OffsetY, Scale, VAlign};
@@ -39,7 +39,10 @@ use nstk::x11::window::WindowType;
 use nstk::x11::X11Backend;
 
 fn button(
-    x: i32, y: i32, w: i32, h: i32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
     label: &str,
     bg: Color,
     anchor: Anchor,
@@ -47,13 +50,13 @@ fn button(
 ) -> Field {
     let mut f = Field::new(x, y, w, h);
     let bg_copy = bg;
-    f.on_draw = Some(Box::new(move |buf, area, _theme, alpha| {
+    f.set_on_draw(move |buf, area, _theme, alpha| {
         buf.fill_rect(area, apply_alpha(bg_copy, alpha));
         buf.fill_rect(
             Rect::new(area.x, area.y, area.w, 1),
             apply_alpha(Color::rgb(0xFF, 0xFF, 0xFF), alpha * 0.5),
         );
-    }));
+    });
     f.set_text(label);
     f.set_text_anchor(TextAnchor::Center { padding: 4 });
     f.set_text_size(12.0);
@@ -80,7 +83,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     main.set_title("NSTK - Anchor Demo")?;
     main.set_clamp_to_screen(true);
     main.set_bounds(Some(screen_rect));
-    main.on_draw = Some(Box::new(|buf, area, _theme, alpha| {
+    main.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rect(area, apply_alpha(Color::rgb(0x1E, 0x1E, 0x28), alpha));
         let grid = apply_alpha(Color::rgb(0x30, 0x30, 0x3C), alpha);
         let mut x = area.x;
@@ -93,13 +96,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             buf.fill_rect(Rect::new(area.x, y, area.w, 1), grid);
             y += 50;
         }
-    }));
+    });
 
     // ---- Header ----
     let mut header = Field::new(0, 0, 900, 40);
-    header.on_draw = Some(Box::new(|buf, area, _theme, alpha| {
+    header.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rect(area, apply_alpha(Color::rgb(0x2A, 0x3A, 0x5A), alpha));
-    }));
+    });
     header.set_text("HEADER — anchor TOP_LEFT, scale.h");
     header.set_text_anchor(TextAnchor::Center { padding: 4 });
     header.set_text_size(13.0);
@@ -110,9 +113,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ---- Footer ----
     let mut footer = Field::new(0, 0, 900, 28);
-    footer.on_draw = Some(Box::new(|buf, area, _theme, alpha| {
+    footer.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rect(area, apply_alpha(Color::rgb(0x5A, 0x3A, 0x2A), alpha));
-    }));
+    });
     footer.set_text("FOOTER — anchor BOTTOM_LEFT, scale.h");
     footer.set_text_anchor(TextAnchor::Center { padding: 4 });
     footer.set_text_size(12.0);
@@ -123,9 +126,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ---- Sidebar ----
     let mut sidebar = Field::new(0, 0, 180, 582);
-    sidebar.on_draw = Some(Box::new(|buf, area, _theme, alpha| {
+    sidebar.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rect(area, apply_alpha(Color::rgb(0x2A, 0x5A, 0x3A), alpha));
-    }));
+    });
     sidebar.set_text("SIDEBAR\nanchor TOP_LEFT\nscale.v");
     sidebar.set_text_anchor(TextAnchor::TopLeft { padding: 8 });
     sidebar.set_text_size(12.0);
@@ -137,13 +140,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ---- Aspect Box (2:1) ----
     let mut aspect_box = Field::new(0, 0, 200, 100);
-    aspect_box.on_draw = Some(Box::new(|buf, area, _theme, alpha| {
+    aspect_box.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rect(area, apply_alpha(Color::rgba(0x50, 0x80, 0xFF, 160), alpha));
         buf.fill_rect(Rect::new(area.x, area.y, area.w, 2), apply_alpha(Color::WHITE, alpha));
         buf.fill_rect(Rect::new(area.x, area.bottom() - 2, area.w, 2), apply_alpha(Color::WHITE, alpha));
         buf.fill_rect(Rect::new(area.x, area.y, 2, area.h), apply_alpha(Color::WHITE, alpha));
         buf.fill_rect(Rect::new(area.right() - 2, area.y, 2, area.h), apply_alpha(Color::WHITE, alpha));
-    }));
+    });
     aspect_box.set_text("ASPECT 2:1\nTOP_RIGHT");
     aspect_box.set_text_anchor(TextAnchor::Center { padding: 4 });
     aspect_box.set_text_size(12.0);
@@ -155,13 +158,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ---- Aspect Square ----
     let mut square = Field::new(0, 0, 100, 100);
-    square.on_draw = Some(Box::new(|buf, area, _theme, alpha| {
+    square.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rect(area, apply_alpha(Color::rgba(0xFF, 0x50, 0x80, 160), alpha));
         buf.fill_rect(Rect::new(area.x, area.y, area.w, 2), apply_alpha(Color::WHITE, alpha));
         buf.fill_rect(Rect::new(area.x, area.bottom() - 2, area.w, 2), apply_alpha(Color::WHITE, alpha));
         buf.fill_rect(Rect::new(area.x, area.y, 2, area.h), apply_alpha(Color::WHITE, alpha));
         buf.fill_rect(Rect::new(area.right() - 2, area.y, 2, area.h), apply_alpha(Color::WHITE, alpha));
-    }));
+    });
     square.set_text("SQUARE\nCENTER");
     square.set_text_anchor(TextAnchor::Center { padding: 4 });
     square.set_text_size(12.0);
@@ -172,28 +175,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ---- 9 якорей ----
     let anchors: [(Anchor, &str, Color); 9] = [
-        (Anchor::TOP_LEFT,     "TL", Color::rgb(0x80, 0x40, 0x40)),
-        (Anchor::TOP_CENTER,   "TC", Color::rgb(0x80, 0x60, 0x40)),
-        (Anchor::TOP_RIGHT,    "TR", Color::rgb(0x80, 0x80, 0x40)),
-        (Anchor::CENTER_LEFT,  "CL", Color::rgb(0x40, 0x80, 0x40)),
-        (Anchor::CENTER,       "C",  Color::rgb(0x40, 0x80, 0x80)),
+        (Anchor::TOP_LEFT, "TL", Color::rgb(0x80, 0x40, 0x40)),
+        (Anchor::TOP_CENTER, "TC", Color::rgb(0x80, 0x60, 0x40)),
+        (Anchor::TOP_RIGHT, "TR", Color::rgb(0x80, 0x80, 0x40)),
+        (Anchor::CENTER_LEFT, "CL", Color::rgb(0x40, 0x80, 0x40)),
+        (Anchor::CENTER, "C", Color::rgb(0x40, 0x80, 0x80)),
         (Anchor::CENTER_RIGHT, "CR", Color::rgb(0x40, 0x60, 0x80)),
-        (Anchor::BOTTOM_LEFT,  "BL", Color::rgb(0x40, 0x40, 0x80)),
-        (Anchor::BOTTOM_CENTER,"BC", Color::rgb(0x60, 0x40, 0x80)),
+        (Anchor::BOTTOM_LEFT, "BL", Color::rgb(0x40, 0x40, 0x80)),
+        (Anchor::BOTTOM_CENTER, "BC", Color::rgb(0x60, 0x40, 0x80)),
         (Anchor::BOTTOM_RIGHT, "BR", Color::rgb(0x80, 0x40, 0x60)),
     ];
 
     for (anchor, label, color) in anchors {
         let offset = match (anchor.h, anchor.v) {
-            (HAlign::Left,   VAlign::Top)    => (200, 50),
-            (HAlign::Center, VAlign::Top)    => (0, 50),
-            (HAlign::Right,  VAlign::Top)    => (-20, 50),
-            (HAlign::Left,   VAlign::Middle) => (200, 0),
+            (HAlign::Left, VAlign::Top) => (200, 50),
+            (HAlign::Center, VAlign::Top) => (0, 50),
+            (HAlign::Right, VAlign::Top) => (-20, 50),
+            (HAlign::Left, VAlign::Middle) => (200, 0),
             (HAlign::Center, VAlign::Middle) => (0, 0),
-            (HAlign::Right,  VAlign::Middle) => (-20, 0),
-            (HAlign::Left,   VAlign::Bottom) => (200, -40),
+            (HAlign::Right, VAlign::Middle) => (-20, 0),
+            (HAlign::Left, VAlign::Bottom) => (200, -40),
             (HAlign::Center, VAlign::Bottom) => (0, -40),
-            (HAlign::Right,  VAlign::Bottom) => (-20, -40),
+            (HAlign::Right, VAlign::Bottom) => (-20, -40),
         };
         let mut btn = button(0, 0, 56, 28, label, color, anchor, Scale::NONE);
         btn.set_offset_px(offset.0, offset.1);
@@ -202,31 +205,49 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ---- Frac offset ----
     let mut frac_btn = button(
-        0, 0, 100, 28, "FRAC 25%", Color::rgb(0xA0, 0x60, 0x20),
-        Anchor::TOP_LEFT, Scale::NONE,
+        0,
+        0,
+        100,
+        28,
+        "FRAC 25%",
+        Color::rgb(0xA0, 0x60, 0x20),
+        Anchor::TOP_LEFT,
+        Scale::NONE,
     );
     frac_btn.set_offset_x(OffsetX::Frac(0.25));
     frac_btn.set_offset_y(OffsetY::Frac(0.25));
     main.add_child(frac_btn);
 
-    // ---- Кнопки + и - (с флагами) ----
+    // ---- Кнопки + и - ----
     let should_grow = Arc::new(AtomicBool::new(false));
     let should_shrink = Arc::new(AtomicBool::new(false));
 
     let mut btn_grow = button(
-        0, 0, 40, 28, "+", Color::rgb(0x30, 0x80, 0x30),
-        Anchor::BOTTOM_RIGHT, Scale::NONE,
+        0,
+        0,
+        40,
+        28,
+        "+",
+        Color::rgb(0x30, 0x80, 0x30),
+        Anchor::BOTTOM_RIGHT,
+        Scale::NONE,
     );
     btn_grow.set_offset_px(-60, -40);
     let g = Arc::clone(&should_grow);
     btn_grow.set_on_click(move |_f, _x, _y, _b| {
         g.store(true, Ordering::Relaxed);
     });
-    main.add_child(btn_grow);
+    let grow_idx = main.add_child(btn_grow);
 
     let mut btn_shrink = button(
-        0, 0, 40, 28, "-", Color::rgb(0x80, 0x30, 0x30),
-        Anchor::BOTTOM_RIGHT, Scale::NONE,
+        0,
+        0,
+        40,
+        28,
+        "-",
+        Color::rgb(0x80, 0x30, 0x30),
+        Anchor::BOTTOM_RIGHT,
+        Scale::NONE,
     );
     btn_shrink.set_offset_px(-10, -40);
     let s = Arc::clone(&should_shrink);
@@ -235,283 +256,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     main.add_child(btn_shrink);
 
-    // ---- Фокус для клавиатуры ----
-    // Индекс 14 — это кнопка "+".
-    if let Some(btn) = main.child_mut(14) {
+    // ---- Фокус для клавиатуры на кнопку "+" ----
+    if let Some(btn) = main.child_mut(grow_idx) {
         btn.set_focused(true);
         btn.set_on_key(|_f, ch, _mods| {
             if ch == ' ' || ch == '\n' {
                 eprintln!("[key] Space/Enter on '+' (fallback to on_click)");
-                return false; // false -> handle_key вызовет on_click
+                return false;
             }
             false
         });
     }
 
     main.show()?;
-    main.invalidate(Invalidate::Recursive);
-
-    let font = Font::load("/usr/share/fonts/corefonts/verdana.ttf")?;
-    let theme = Theme {
-        bg: Color::BLACK, fg: Color::WHITE,
-        font: Arc::clone(&font), font_size: 14.0,
-    };
-
-    let fd = x11.as_raw_fd();
-    let main_id = main.window_id();
-    let mut last_mouse = (0i32, 0i32);
-
-    let local_rect = Rect::new(0, 0, main.w, main.h);
-    main.layout(local_rect);
-
-    loop {
-        let mut fds = [nix::poll::PollFd::new(
-            unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) },
-            nix::poll::PollFlags::POLLIN,
-        )];
-        match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
-            Ok(0) => {}
-            Ok(_) => {}
-            Err(nix::errno::Errno::EINTR) => continue,
-            Err(e) => return Err(format!("poll failed: {e}").into()),
-        }
-
-        while let Some(ev) = x11.poll_event()? {
-            match ev {
-                x11rb::protocol::Event::Expose(e) => {
-                    if Some(e.window) == main_id {
-                        main.invalidate(Invalidate::Recursive);
-                    }
-                }
-                x11rb::protocol::Event::ConfigureNotify(e) => {
-                    if Some(e.window) == main_id {
-                        let (ex, ey) = (e.x as i32, e.y as i32);
-                        let (ew, eh) = (e.width as i32, e.height as i32);
-                        main.sync_geometry(ex, ey, ew, eh);
-                    }
-                }
-                x11rb::protocol::Event::ButtonPress(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    last_mouse = (ax, ay);
-                    if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
-                        let is_drag = main.handle_press(lx, ly, e.detail);
-                        if !is_drag {
-                            if main.handle_click(lx, ly, e.detail) {
-                                main.invalidate(Invalidate::SelfOnly);
-                            }
-                        }
-                    }
-                }
-                x11rb::protocol::Event::MotionNotify(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    let dx = ax - last_mouse.0;
-                    let dy = ay - last_mouse.1;
-                    last_mouse = (ax, ay);
-                    if main.handle_motion(dx, dy) {
-                        main.invalidate(Invalidate::SelfOnly);
-                    } else if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
-                        if main.handle_hover(lx, ly) {
-                            main.invalidate(Invalidate::SelfOnly);
-                        }
-                    }
-                }
-                x11rb::protocol::Event::ButtonRelease(e) => {
-                    main.handle_release(e.detail);
-                }
-                x11rb::protocol::Event::KeyPress(e) => {
-                    let ch = match e.detail {
-                        65 => ' ',  // Space
-                        36 => '\n', // Return
-                        9  => '\t', // Tab
-                        _ => '\0',
-                    };
-
-                    if ch == '\0' { continue; }
-
-                    eprintln!("[key] keycode={} -> char={:?}", e.detail, ch);
-
-                    if main.handle_key(ch, e.state.into()) {
-                        main.invalidate(Invalidate::SelfOnly);
-                    }
-                }
-                _ => {}
-            }
-        }
-
-        // ---- Обработка флагов от кнопок "+" и "-" ----
-        if should_grow.swap(false, Ordering::Relaxed) {
-            let (w, h) = (main.w + 100, main.h + 60);
-            main.set_size(w, h);
-            main.layout(Rect::new(0, 0, w, h));
-            eprintln!("[btn+] grow main to {}x{}", w, h);
-        }
-        if should_shrink.swap(false, Ordering::Relaxed) {
-            let (w, h) = ((main.w - 100).max(400), (main.h - 60).max(300));
-            main.set_size(w, h);
-            main.layout(Rect::new(0, 0, w, h));
-            eprintln!("[btn-] shrink main to {}x{}", w, h);
-        }
-
-        if main.is_dirty() {
-            main.render(None, 0, 0, 1.0, &theme);
-            main.clear_dirty();
-        }
-    }
-}```
-
-=== FILE: examples/ayout_check.rs ===
-```
-//! Проверка: воспроизводит ровно то, что делает `wow` (SetSize → SetPoint →
-//! apply_geometry), и показывает, правильная ли картинка.
-//!
-//! Запуск: cargo run --example layout_check
-//!
-//! Что смотреть:
-//! - Синее окно 800×600 в ЦЕНТРЕ экрана (а не в -200,-150).
-//! - Кнопка 200×60 в ЦЕНТРЕ окна (а не 100×100 в 50,-20).
-//! - Жёлтая метка "Hello" ПОД верхним краем окна (а не за верхом).
-//! - Зелёный квадрат в ПРАВОМ-НИЖНЕМ углу окна (а не за низом).
-//! - Клик по кнопке печатает "[CLICK] button at (x,y)".
-
-use std::cell::Cell;
-use std::rc::Rc;
-use std::sync::Arc;
-
-use nstk::color::Color;
-use nstk::field::anchor::Anchor;
-use nstk::field::{apply_alpha, Field, Invalidate, TextAnchor, Theme};
-use nstk::font::Font;
-use nstk::geometry::Rect;
-use nstk::x11::window::WindowType;
-use nstk::x11::X11Backend;
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let x11 = Rc::new(X11Backend::new()?);
-    let (sw, sh) = x11.screen_size();
-    let (sw, sh) = (sw as i32, sh as i32);
-    let screen_rect = Rect::new(0, 0, sw, sh);
-
-    // ============================================================
-    // 1. Root-окно TestFrame (как в wow CreateFrame("Frame", "TestFrame", UIParent))
-    // ============================================================
-    let mut main = Field::window_with_type(
-        Rc::clone(&x11),
-        WindowType::PopupMenu, // как в wow
-        false,
-        (sw - 800) / 2,
-        (sh - 600) / 2,
-        800,
-        600,
-    )?;
-    main.set_title("nstk - layout_check")?;
-    main.set_clamp_to_screen(true);
-    main.set_bounds(Some(screen_rect));
-    main.set_bg(Some(Color::rgb(0x28, 0x28, 0x50))); // синий фон TestFrame
-
-    // ---- Воспроизводим wow/SetSize(400, 300) ДО SetPoint ----
-    eprintln!("[check] SetSize(400, 300) BEFORE SetPoint");
-    main.set_size(400, 300);
-    main.apply_geometry()?;
-
-    // ---- Воспроизводим wow/SetPoint("CENTER", UIParent, "CENTER", 0, 0) ----
-    eprintln!("[check] SetPoint(CENTER) with apply_geometry");
-    main.set_anchor(Anchor::CENTER);
-    main.set_offset_px(0, 0);
-    main.apply_geometry()?; // ← вот это в wow ломает x/y
-    eprintln!(
-        "[check] after apply_geometry: x={} y={} w={} h={}",
-        main.x, main.y, main.w, main.h
-    );
-
-    // ============================================================
-    // 2. Кнопка TestButton (как в wow CreateFrame("Button", "TestButton", TestFrame))
-    // ============================================================
-    let mut btn = Field::new(0, 0, 100, 100); // дефолт 100x100
-    btn.set_bg(Some(Color::rgb(0x40, 0x80, 0x40))); // зелёная кнопка
-    btn.set_border(Some(Color::rgb(0x80, 0xC0, 0x80)));
-    btn.set_border_width(1);
-    btn.set_text("Button");
-    btn.set_text_anchor(TextAnchor::Center { padding: 4 });
-    btn.set_text_size(13.0);
-    btn.set_text_color(Color::WHITE);
-
-    // ---- Воспроизводим wow/SetSize(200, 60) ----
-    eprintln!("[check] button SetSize(200, 60)");
-    btn.set_size(200, 60);
-
-    // ---- Воспроизводим wow/SetPoint("CENTER", TestFrame, "CENTER", 0, 0) ----
-    eprintln!("[check] button SetPoint(CENTER) with apply_geometry");
-    btn.set_anchor(Anchor::CENTER);
-    btn.set_offset_px(0, 0);
-    btn.apply_geometry()?;
-    eprintln!(
-        "[check] button after apply_geometry: x={} y={} w={} h={}",
-        btn.x, btn.y, btn.w, btn.h
-    );
-
-    let clicked = Rc::new(Cell::new(false));
-    let clicked_cb = Rc::clone(&clicked);
-    btn.set_on_click(move |f, x, y, b| {
-        eprintln!("[CLICK] button at ({},{}) button={}", x, y, b);
-        clicked_cb.set(true);
-        f.set_text("CLICKED!");
-        f.set_bg(Some(Color::rgb(0xC0, 0x40, 0x40)));
-        f.invalidate(Invalidate::SelfOnly);
-    });
-
-    // Сохраняем индекс кнопки в main.children ДО add_child — для проверки после.
-    let btn_idx = main.add_child(btn);
-    let _ = btn_idx;
-
-    // ============================================================
-    // 3. Жёлтая метка TestLabel (как в wow SetPoint("TOP", TestFrame, "TOP", 0, -10))
-    // ============================================================
-    let mut label = Field::new(0, 0, 32, 32);
-    label.set_text("Hello, wow!");
-    label.set_text_anchor(TextAnchor::TopLeft { padding: 2 });
-    label.set_text_size(13.0);
-    label.set_text_color(Color::rgb(0xFF, 0xE0, 0x40)); // жёлтый
-
-    eprintln!("[check] label SetPoint(TOP, 0, -10) with apply_geometry");
-    label.set_anchor(Anchor::TOP_CENTER);
-    label.set_offset_px(0, -10);
-    label.apply_geometry()?;
-    eprintln!(
-        "[check] label after apply_geometry: x={} y={} w={} h={}",
-        label.x, label.y, label.w, label.h
-    );
-
-    main.add_child(label);
-
-    // ============================================================
-    // 4. Зелёный квадрат TestTexture (как в wow SetPoint("BOTTOMRIGHT", TestFrame, "BOTTOMRIGHT", -10, 10))
-    // ============================================================
-    let mut tex = Field::new(0, 0, 32, 32);
-    tex.set_bg(Some(Color::rgb(0x80, 0x40, 0xC0))); // фиолетовый квадрат
-    tex.set_border(Some(Color::rgb(0xC0, 0x80, 0xFF)));
-    tex.set_border_width(1);
-    tex.on_draw = Some(Rc::new(|buf, area, _theme, alpha| {
-        buf.fill_rect(area, apply_alpha(Color::rgb(0x80, 0x40, 0xC0), alpha));
-    }));
-
-    eprintln!("[check] tex SetPoint(BOTTOMRIGHT, -10, +10) with apply_geometry");
-    tex.set_anchor(Anchor::BOTTOM_RIGHT);
-    tex.set_offset_px(-10, 10);
-    tex.apply_geometry()?;
-    eprintln!(
-        "[check] tex after apply_geometry: x={} y={} w={} h={}",
-        tex.x, tex.y, tex.w, tex.h
-    );
-
-    main.add_child(tex);
-
-    // ============================================================
-    // 5. Показать окно и запустить цикл
-    // ============================================================
-    main.show()?;
-    main.invalidate(Invalidate::Recursive);
 
     let font = Font::load("/usr/share/fonts/corefonts/verdana.ttf")?;
     let theme = Theme {
@@ -521,29 +278,96 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         font_size: 14.0,
     };
 
-    // ---- Один явный layout с правильным parent_rect для Root (экран) ----
-    main.layout(Rect::new(0, 0, main.w, main.h));
-    eprintln!(
-        "[check] after main.layout((0,0,{},{})), children:",
-        main.w, main.h
-    );
-    for i in 0..main.child_count() {
-        if let Some(c) = main.child(i) {
-            eprintln!(
-                "  child[{}]: x={} y={} w={} h={} visible={}",
-                i, c.x, c.y, c.w, c.h, c.visible
-            );
-        }
-    }
-
-    // ============================================================
-    // 6. Цикл событий
-    // ============================================================
     let fd = x11.as_raw_fd();
     let main_id = main.window_id();
     let mut last_mouse = (0i32, 0i32);
 
+    main.layout(Rect::new(0, 0, main.w, main.h));
+    main.clear_dirty();
+
     loop {
+        loop {
+            while let Some(ev) = x11.poll_event()? {
+                match ev {
+                    x11rb::protocol::Event::Expose(e) => {
+                        if Some(e.window) == main_id {
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::ConfigureNotify(e) => {
+                        if Some(e.window) == main_id {
+                            let (ex, ey) = (e.x as i32, e.y as i32);
+                            let (ew, eh) = (e.width as i32, e.height as i32);
+                            main.sync_geometry(ex, ey, ew, eh);
+                            main.layout(Rect::new(0, 0, main.w, main.h));
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::ButtonPress(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        last_mouse = (ax, ay);
+                        if Some(e.event) == main_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            let is_drag = main.handle_press(lx, ly, e.detail);
+                            if !is_drag && main.handle_click(lx, ly, e.detail) {
+                                main.invalidate(Invalidate::SelfOnly);
+                            }
+                        }
+                    }
+                    x11rb::protocol::Event::MotionNotify(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        let dx = ax - last_mouse.0;
+                        let dy = ay - last_mouse.1;
+                        last_mouse = (ax, ay);
+                        if main.handle_motion(dx, dy, ax, ay) {
+                            main.invalidate(Invalidate::SelfOnly);
+                        } else if Some(e.event) == main_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            if main.handle_hover(lx, ly) {
+                                main.invalidate(Invalidate::SelfOnly);
+                            }
+                        }
+                    }
+                    x11rb::protocol::Event::ButtonRelease(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        main.handle_release(e.detail, ax, ay, Some(&theme));
+                        main.invalidate(Invalidate::SelfOnly);
+                    }
+                    x11rb::protocol::Event::KeyPress(e) => {
+                        let ch = match e.detail {
+                            65 => ' ',
+                            36 => '\n',
+                            9 => '\t',
+                            _ => '\0',
+                        };
+                        if ch != '\0' && main.handle_key(ch, e.state.into()) {
+                            main.invalidate(Invalidate::SelfOnly);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            if should_grow.swap(false, Ordering::Relaxed) {
+                let (w, h) = (main.w + 100, main.h + 60);
+                main.set_size(w, h);
+                main.layout(Rect::new(0, 0, w, h));
+                main.invalidate(Invalidate::Recursive);
+            }
+            if should_shrink.swap(false, Ordering::Relaxed) {
+                let (w, h) = ((main.w - 100).max(400), (main.h - 60).max(300));
+                main.set_size(w, h);
+                main.layout(Rect::new(0, 0, w, h));
+                main.invalidate(Invalidate::Recursive);
+            }
+
+            if !main.is_dirty() {
+                break;
+            }
+            main.render(&theme);
+            main.clear_dirty();
+        }
+
         let mut fds = [nix::poll::PollFd::new(
             unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) },
             nix::poll::PollFlags::POLLIN,
@@ -553,67 +377,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Err(nix::errno::Errno::EINTR) => continue,
             Err(e) => return Err(format!("poll failed: {e}").into()),
         }
-
-        while let Some(ev) = x11.poll_event()? {
-            match ev {
-                x11rb::protocol::Event::Expose(e) => {
-                    if Some(e.window) == main_id {
-                        main.invalidate(Invalidate::Recursive);
-                    }
-                }
-                x11rb::protocol::Event::ConfigureNotify(e) => {
-                    if Some(e.window) == main_id {
-                        main.sync_geometry(
-                            e.x as i32, e.y as i32,
-                            e.width as i32, e.height as i32,
-                        );
-                        main.layout(Rect::new(0, 0, main.w, main.h));
-                    }
-                }
-                x11rb::protocol::Event::ButtonPress(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    last_mouse = (ax, ay);
-                    if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
-                        eprintln!(
-                            "[check] ButtonPress at root=({},{}), local=({},{})",
-                            ax, ay, lx, ly
-                        );
-                        let is_drag = main.handle_press(lx, ly, e.detail);
-                        if !is_drag && main.handle_click(lx, ly, e.detail) {
-                            main.invalidate(Invalidate::SelfOnly);
-                        }
-                    }
-                }
-                x11rb::protocol::Event::MotionNotify(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    let dx = ax - last_mouse.0;
-                    let dy = ay - last_mouse.1;
-                    last_mouse = (ax, ay);
-                    if main.handle_motion(dx, dy, ax, ay) {
-                        main.invalidate(Invalidate::SelfOnly);
-                    } else if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
-                        if main.handle_hover(lx, ly) {
-                            main.invalidate(Invalidate::SelfOnly);
-                        }
-                    }
-                }
-                x11rb::protocol::Event::ButtonRelease(e) => {
-                    // nstk: handle_release(button, cursor_x, cursor_y, theme)
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    main.handle_release(e.detail, ax, ay, Some(&theme));
-                }
-                _ => {}
-            }
-        }
-
-        if main.is_dirty() {
-            main.render(&theme);
-            main.clear_dirty();
-        }
     }
-}```
+}
+```
 
 === FILE: examples/bare_window.rs ===
 ```
@@ -732,8 +498,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 === FILE: examples/button_demo.rs ===
 ```
-//! Демо скруглений кнопок.
-//! Показывает разные радиусы (все одинаковые, разные для каждого угла).
+//! Демо скруглений кнопок с рабочим hover и pressed на каждой кнопке.
 //!
 //! Запуск: cargo run --example button_demo
 
@@ -749,6 +514,14 @@ use nstk::geometry::Rect;
 use nstk::x11::window::WindowType;
 use nstk::x11::X11Backend;
 use nstk::{Button, ButtonStyle};
+
+fn lighten(c: Color, d: i16) -> Color {
+    let a = ((c.0 >> 24) & 0xFF) as u8;
+    let r = (((c.0 >> 16) & 0xFF) as i16 + d).clamp(0, 255) as u8;
+    let g = (((c.0 >> 8) & 0xFF) as i16 + d).clamp(0, 255) as u8;
+    let b = ((c.0 & 0xFF) as i16 + d).clamp(0, 255) as u8;
+    Color::rgba(r, g, b, a)
+}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let x11 = Rc::new(X11Backend::new()?);
@@ -768,13 +541,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     main.set_clamp_to_screen(true);
     main.set_bounds(Some(screen_rect));
 
-    main.on_draw = Some(Rc::new(
+    main.set_on_draw(
         |buf: &mut PixelBuffer, area: Rect, _theme: &Theme, alpha: f32| {
             buf.fill_rect(area, apply_alpha(Color::rgb(0x1E, 0x1E, 0x28), alpha));
         },
-    ));
+    );
 
-    // Массив кнопок: (название, радиусы (TL, TR, BR, BL), цвет)
     let buttons_data = [
         ("0 (по умолчанию)", (0, 0, 0, 0), Color::rgb(0x80, 0x30, 0x30)),
         ("4 (все)", (4, 4, 4, 4), Color::rgb(0x30, 0x60, 0x80)),
@@ -794,21 +566,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for (i, (label, radius, bg)) in buttons_data.iter().enumerate() {
         let style = ButtonStyle {
             bg: *bg,
-            bg_hover: *bg,
-            bg_pressed: *bg,
+            bg_hover: lighten(*bg, 28),
+            bg_pressed: lighten(*bg, -32),
             text: Color::WHITE,
             border: Some(Color::rgb(0x80, 0x80, 0x80)),
+            border_hover: Some(Color::WHITE),
+            border_pressed: Some(Color::rgb(0xA0, 0xD0, 0xFF)),
             border_width: 1,
             border_radius: *radius,
-            ..Default::default()
         };
 
-        let btn = Button::new(0, 0, btn_w, btn_h, *label, style);
+        let name = label.to_string();
+        let mut btn = Button::new(0, 0, btn_w, btn_h, *label, style);
+        btn.set_on_click(move |_f, x, y, b| {
+            println!("[CLICK] '{}' at ({}, {}) button={}", name, x, y, b);
+        });
 
         let mut field = btn.into_field();
         field.set_anchor(Anchor::TOP_CENTER);
         field.set_offset_px(0, start_y + (i as i32) * spacing_y);
-
         field.set_text_size(13.0);
         field.set_text_color(Color::WHITE);
 
@@ -816,7 +592,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     main.show()?;
-    main.invalidate(Invalidate::Recursive);
 
     let font = Font::load("/usr/share/fonts/corefonts/verdana.ttf")?;
     let theme = Theme {
@@ -830,84 +605,84 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let main_id = main.window_id();
     let mut last_mouse = (0i32, 0i32);
 
-    let local_rect = Rect::new(0, 0, main.w, main.h);
-    main.layout(local_rect);
+    main.layout(Rect::new(0, 0, main.w, main.h));
+    main.clear_dirty();
 
     loop {
+        loop {
+            while let Some(ev) = x11.poll_event()? {
+                match ev {
+                    x11rb::protocol::Event::Expose(e) => {
+                        if Some(e.window) == main_id {
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::ConfigureNotify(e) => {
+                        if Some(e.window) == main_id {
+                            let (ex, ey) = (e.x as i32, e.y as i32);
+                            let (ew, eh) = (e.width as i32, e.height as i32);
+                            main.sync_geometry(ex, ey, ew, eh);
+                            main.layout(Rect::new(0, 0, main.w, main.h));
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::ButtonPress(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        last_mouse = (ax, ay);
+                        if Some(e.event) == main_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            let is_drag = main.handle_press(lx, ly, e.detail);
+                            if !is_drag && main.handle_click(lx, ly, e.detail) {
+                                main.invalidate(Invalidate::Recursive);
+                            }
+                        }
+                    }
+                    x11rb::protocol::Event::MotionNotify(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        let dx = ax - last_mouse.0;
+                        let dy = ay - last_mouse.1;
+                        last_mouse = (ax, ay);
+                        if main.handle_motion(dx, dy, ax, ay) {
+                            main.invalidate(Invalidate::Recursive);
+                        } else if Some(e.event) == main_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            if main.handle_hover(lx, ly) {
+                                main.invalidate(Invalidate::Recursive);
+                            }
+                        }
+                    }
+                    x11rb::protocol::Event::ButtonRelease(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        main.handle_release(e.detail, ax, ay, Some(&theme));
+                        main.invalidate(Invalidate::Recursive);
+                    }
+                    _ => {}
+                }
+            }
+
+            if !main.is_dirty() {
+                break;
+            }
+            main.render(&theme);
+            main.clear_dirty();
+        }
+
         let mut fds = [nix::poll::PollFd::new(
             unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) },
             nix::poll::PollFlags::POLLIN,
         )];
         match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
-            Ok(0) => {}
             Ok(_) => {}
             Err(nix::errno::Errno::EINTR) => continue,
             Err(e) => return Err(format!("poll failed: {e}").into()),
         }
-
-        while let Some(ev) = x11.poll_event()? {
-            match ev {
-                x11rb::protocol::Event::Expose(e) => {
-                    if Some(e.window) == main_id {
-                        main.invalidate(Invalidate::Recursive);
-                    }
-                }
-                x11rb::protocol::Event::ConfigureNotify(e) => {
-                    if Some(e.window) == main_id {
-                        let (ex, ey) = (e.x as i32, e.y as i32);
-                        let (ew, eh) = (e.width as i32, e.height as i32);
-                        main.sync_geometry(ex, ey, ew, eh);
-                    }
-                }
-                x11rb::protocol::Event::ButtonPress(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    last_mouse = (ax, ay);
-                    if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
-                        let is_drag = main.handle_press(lx, ly, e.detail);
-                        if !is_drag {
-                            if main.handle_click(lx, ly, e.detail) {
-                                main.invalidate(Invalidate::SelfOnly);
-                            }
-                        }
-                    }
-                }
-                x11rb::protocol::Event::MotionNotify(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    let dx = ax - last_mouse.0;
-                    let dy = ay - last_mouse.1;
-                    last_mouse = (ax, ay);
-                    // handle_motion(button, cursor_x, cursor_y, theme) — 4 аргумента.
-                    if main.handle_motion(dx, dy, ax, ay) {
-                        main.invalidate(Invalidate::SelfOnly);
-                    } else if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
-                        if main.handle_hover(lx, ly) {
-                            main.invalidate(Invalidate::SelfOnly);
-                        }
-                    }
-                }
-                x11rb::protocol::Event::ButtonRelease(e) => {
-                    // handle_release(button, cursor_x, cursor_y, theme) — 4 аргумента.
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    main.handle_release(e.detail, ax, ay, Some(&theme));
-                }
-                _ => {}
-            }
-        }
-
-        if main.is_dirty() {
-            main.render(&theme);
-            main.clear_dirty();
-        }
     }
-}```
+}
+```
 
 === FILE: examples/button_in_center.rs ===
 ```
-//! Окно + кнопка в центре.
-//! Кнопка создаётся одной функцией `button_center(...)` — это
-//! аналог "макроса": один вызов, кнопка уже в центре, с дефолтным стилем.
+//! Окно + готовая кнопка `nstk::Button` в центре.
 //!
 //! Запуск: cargo run --example button_in_center
 
@@ -923,14 +698,12 @@ use nstk::geometry::Rect;
 use nstk::x11::window::WindowType;
 use nstk::x11::X11Backend;
 
-/// «Макрос» кнопки: один вызов — кнопка в центре родителя,
-/// дефолтный стиль, фиксированный текст/размер.
 fn button_center(label: &str) -> Field {
-    let btn = Button::new(
-        0, 0, 200, 60,
-        label,
-        ButtonStyle::default(),
-    );
+    let mut btn = Button::new(0, 0, 200, 60, label, ButtonStyle::default());
+    btn.set_on_click(|f, x, y, b| {
+        println!("[PRESS] Кнопка нажата at ({}, {}) button={}", x, y, b);
+        f.set_text("Нажато!");
+    });
     let mut field = btn.into_field();
     field.set_anchor(Anchor::CENTER);
     field.set_offset_px(0, 0);
@@ -943,7 +716,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (sw, sh) = x11.screen_size();
     let (sw, sh) = (sw as i32, sh as i32);
 
-    // ---- Окно ----
     let mut win = Field::window_with_type(
         Rc::clone(&x11),
         WindowType::Normal,
@@ -956,11 +728,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     win.set_title("NSTK - Button in center")?;
     win.set_bg(Some(Color::rgb(0x1E, 0x1E, 0x28)));
 
-    // ---- Кнопка (одна строка — «макрос») ----
-    win.add_child(button_center("Кнопка"));
+    let btn_idx = win.add_child(button_center("Кнопка"));
 
     win.show()?;
-    win.invalidate(Invalidate::Recursive);
 
     let font = Font::load("/usr/share/fonts/corefonts/verdana.ttf")?;
     let theme = Theme {
@@ -972,7 +742,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let (w, h) = (win.w, win.h);
     win.layout(Rect::new(0, 0, w, h));
-    win.render(&theme);
     win.clear_dirty();
 
     let fd = x11.as_raw_fd();
@@ -980,391 +749,105 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut last_mouse = (0i32, 0i32);
 
     loop {
-        let mut fds = [nix::poll::PollFd::new(
-            unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) },
-            nix::poll::PollFlags::POLLIN,
-        )];
-        match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
-            Ok(_) => {}
-            Err(nix::errno::Errno::EINTR) => continue,
-            Err(e) => return Err(format!("poll failed: {e}").into()),
-        }
-
-        while let Some(ev) = x11.poll_event()? {
-            match ev {
-                x11rb::protocol::Event::Expose(e) => {
-                    if Some(e.window) == win_id {
-                        win.invalidate(Invalidate::Recursive);
+        loop {
+            while let Some(ev) = x11.poll_event()? {
+                match ev {
+                    x11rb::protocol::Event::Expose(e) => {
+                        if Some(e.window) == win_id {
+                            win.invalidate(Invalidate::Recursive);
+                        }
                     }
-                }
-                x11rb::protocol::Event::ConfigureNotify(e) => {
-                    if Some(e.window) == win_id {
-                        win.sync_geometry(
-                            e.x as i32, e.y as i32,
-                            e.width as i32, e.height as i32,
-                        );
-                        let (w, h) = (win.w, win.h);
-                        win.layout(Rect::new(0, 0, w, h));
+                    x11rb::protocol::Event::ConfigureNotify(e) => {
+                        if Some(e.window) == win_id {
+                            win.sync_geometry(
+                                e.x as i32,
+                                e.y as i32,
+                                e.width as i32,
+                                e.height as i32,
+                            );
+                            let (w, h) = (win.w, win.h);
+                            win.layout(Rect::new(0, 0, w, h));
+                            win.invalidate(Invalidate::Recursive);
+                        }
                     }
-                }
-                x11rb::protocol::Event::ButtonPress(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    last_mouse = (ax, ay);
-                    if Some(e.event) == win_id {
-                        let (lx, ly) = (ax - win.x, ay - win.y);
-                        let is_drag = win.handle_press(lx, ly, e.detail);
-                        if !is_drag {
-                            if win.handle_click(lx, ly, e.detail) {
-                                win.invalidate(Invalidate::SelfOnly);
+                    x11rb::protocol::Event::ButtonPress(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        last_mouse = (ax, ay);
+                        if Some(e.event) == win_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            let is_drag = win.handle_press(lx, ly, e.detail);
+                            if !is_drag {
+                                let _ = win.handle_click(lx, ly, e.detail);
+                            }
+                            win.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::MotionNotify(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        let dx = ax - last_mouse.0;
+                        let dy = ay - last_mouse.1;
+                        last_mouse = (ax, ay);
+                        if win.handle_motion(dx, dy, ax, ay) {
+                            win.invalidate(Invalidate::Recursive);
+                        } else if Some(e.event) == win_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            if win.handle_hover(lx, ly) {
+                                win.invalidate(Invalidate::Recursive);
                             }
                         }
                     }
-                }
-                x11rb::protocol::Event::MotionNotify(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    let dx = ax - last_mouse.0;
-                    let dy = ay - last_mouse.1;
-                    last_mouse = (ax, ay);
-                    if win.handle_motion(dx, dy, ax, ay) {
-                        win.invalidate(Invalidate::SelfOnly);
-                    } else if Some(e.event) == win_id {
-                        let (lx, ly) = (ax - win.x, ay - win.y);
-                        if win.handle_hover(lx, ly) {
-                            win.invalidate(Invalidate::SelfOnly);
+                    x11rb::protocol::Event::ButtonRelease(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        let was_pressed = win
+                            .child(btn_idx)
+                            .map(|c| c.is_pressed())
+                            .unwrap_or(false);
+                        win.handle_release(e.detail, ax, ay, Some(&theme));
+                        if was_pressed {
+                            if let Some(btn) = win.child_mut(btn_idx) {
+                                println!("[RELEASE] Кнопка отжата button={}", e.detail);
+                                btn.set_text("Отжато!");
+                            }
                         }
+                        win.invalidate(Invalidate::Recursive);
                     }
+                    _ => {}
                 }
-                x11rb::protocol::Event::ButtonRelease(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    win.handle_release(e.detail, ax, ay, Some(&theme));
-                    win.invalidate(Invalidate::SelfOnly);
-                }
-                _ => {}
             }
-        }
 
-        if win.is_dirty() {
+            if !win.is_dirty() {
+                break;
+            }
             win.render(&theme);
             win.clear_dirty();
         }
-    }
-}```
 
-=== FILE: examples/button_only.rs ===
-```
-//! Демка: изменение размера кнопки за правый нижний угол.
-//!
-//! - Кнопка в центре окна.
-//! - В правом нижнем углу — «ручка» (квадрат 16×16).
-//! - ЛКМ по ручке → drag → размер кнопки меняется (w/h).
-//! - Отпустили → размер фиксируется.
-//! - Минимум 40×20, чтобы не ушла в ноль.
-//!
-//! В stderr печатается `w×h` при каждом движении.
-//!
-//! Запуск: cargo run --example resize_demo
-
-use std::cell::Cell;
-use std::rc::Rc;
-use std::sync::Arc;
-
-use nstk::color::Color;
-use nstk::field::anchor::Anchor;
-use nstk::field::{apply_alpha, Field, Invalidate, TextAnchor, Theme};
-use nstk::font::Font;
-use nstk::geometry::Rect;
-use nstk::x11::window::WindowType;
-use nstk::x11::X11Backend;
-use nstk::{Button, ButtonStyle};
-
-const MIN_W: i32 = 40;
-const MIN_H: i32 = 20;
-const HANDLE: i32 = 16;
-
-/// Состояние drag: тянем ли ручку, и с какого размера начали.
-struct DragState {
-    active: bool,
-    start_w: i32,
-    start_h: i32,
-    start_x: i32,
-    start_y: i32,
-}
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let x11 = Rc::new(X11Backend::new()?);
-    let (sw, sh) = x11.screen_size();
-    let screen_rect = Rect::new(0, 0, sw as i32, sh as i32);
-
-    let mut main = Field::window_with_type(
-        Rc::clone(&x11),
-        WindowType::Normal,
-        true,
-        100, 100, 800, 600,
-    )?;
-    main.set_title("NSTK - Resize by bottom-right corner")?;
-    main.set_clamp_to_screen(true);
-    main.set_bounds(Some(screen_rect));
-
-    main.set_on_draw(|buf, area, _theme, alpha| {
-        buf.fill_rect(area, apply_alpha(Color::rgb(0x1E, 0x1E, 0x28), alpha));
-    });
-
-    // ---- Кнопка ----
-    let style = ButtonStyle {
-        bg: Color::rgb(0x30, 0x60, 0x80),
-        bg_hover: Color::rgb(0x40, 0x80, 0xA0),
-        bg_pressed: Color::rgb(0x20, 0x40, 0x60),
-        text: Color::WHITE,
-        border: Some(Color::rgb(0xFF, 0xFF, 0xFF)),
-        border_width: 2,
-        border_radius: (8, 8, 8, 8),
-        ..Default::default()
-    };
-
-    let btn = Button::new(0, 0, 240, 100, "Тяни за угол", style);
-    let mut field = btn.into_field();
-    field.set_anchor(Anchor::CENTER);
-    field.set_offset_px(0, 0);
-    // Ручка рисуется в on_draw кнопки, но логика — снаружи.
-    main.add_child(field);
-
-    main.show()?;
-    main.invalidate(Invalidate::Recursive);
-
-    let font = Font::load("/usr/share/fonts/corefonts/verdana.ttf")?;
-    let theme = Theme {
-        bg: Color::BLACK,
-        fg: Color::WHITE,
-        font: Arc::clone(&font),
-        font_size: 14.0,
-    };
-
-    let local_rect = Rect::new(0, 0, main.w, main.h);
-    main.layout(local_rect);
-    main.render(&theme);
-    main.clear_dirty();
-
-    let fd = x11.as_raw_fd();
-    let main_id = main.window_id();
-    let mut last_mouse = (0i32, 0i32);
-
-    // Состояние drag (снаружи, чтобы жило между событиями).
-    let drag = Rc::new(std::cell::RefCell::new(DragState {
-        active: false,
-        start_w: 0,
-        start_h: 0,
-        start_x: 0,
-        start_y: 0,
-    }));
-
-    // Хэндл на drag для on_draw (рисует ручку, когда активна).
-    let drag_draw = Rc::clone(&drag);
-
-    // ---- on_draw кнопки: рисуем ручку в правом нижнем углу ----
-    // Перезаписываем on_draw, который поставил Button::new,
-    // но сохраняем фон (рисуем его сами).
-    {
-        let btn_ref = main.child_mut(0).unwrap();
-        btn_ref.set_on_draw(move |buf, area, _theme, alpha| {
-            // Фон (как Button::new).
-            buf.fill_rounded_rect(
-                area,
-                (8, 8, 8, 8),
-                apply_alpha(Color::rgb(0x30, 0x60, 0x80), alpha),
-            );
-
-            // Ручка в правом нижнем углу.
-            let hx = area.x + area.w - HANDLE;
-            let hy = area.y + area.h - HANDLE;
-            let handle_color = if drag_draw.borrow().active {
-                Color::rgb(0xFF, 0xFF, 0x00) // жёлтая, пока тянем
-            } else {
-                Color::rgb(0xC0, 0xC0, 0xC0) // серая
-            };
-            buf.fill_rect(
-                Rect::new(hx, hy, HANDLE, HANDLE),
-                apply_alpha(handle_color, alpha),
-            );
-            // Рамка ручки.
-            buf.draw_rounded_border(
-                Rect::new(hx, hy, HANDLE, HANDLE),
-                (2, 2, 2, 2),
-                1,
-                apply_alpha(Color::rgb(0x00, 0x00, 0x00), alpha),
-            );
-            // Диагональные штрихи (как в resize-хэндле).
-            for i in 0..4 {
-                let off = i * 4;
-                buf.fill_rect(
-                    Rect::new(hx + off, hy + HANDLE - 2, 2, 2),
-                    apply_alpha(Color::rgb(0x60, 0x60, 0x60), alpha),
-                );
-            }
-        });
-    }
-
-    loop {
         let mut fds = [nix::poll::PollFd::new(
             unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) },
             nix::poll::PollFlags::POLLIN,
         )];
         match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
-            Ok(0) => {}
             Ok(_) => {}
             Err(nix::errno::Errno::EINTR) => continue,
             Err(e) => return Err(format!("poll failed: {e}").into()),
         }
-
-        while let Some(ev) = x11.poll_event()? {
-            match ev {
-                x11rb::protocol::Event::Expose(e) => {
-                    if Some(e.window) == main_id {
-                        main.invalidate(Invalidate::Recursive);
-                    }
-                }
-                x11rb::protocol::Event::ConfigureNotify(e) => {
-                    if Some(e.window) == main_id {
-                        let (ex, ey) = (e.x as i32, e.y as i32);
-                        let (ew, eh) = (e.width as i32, e.height as i32);
-                        main.sync_geometry(ex, ey, ew, eh);
-                    }
-                }
-                x11rb::protocol::Event::ButtonPress(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    last_mouse = (ax, ay);
-                    if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
-
-                        // Проверяем, попали ли в ручку правого нижнего угла.
-                        let hit_handle = if let Some(c) = main.child(0) {
-                            let hx = c.x + c.w - HANDLE;
-                            let hy = c.y + c.h - HANDLE;
-                            lx >= hx && lx < hx + HANDLE
-                                && ly >= hy && ly < hy + HANDLE
-                        } else {
-                            false
-                        };
-
-                        if hit_handle {
-                            if let Some(c) = main.child(0) {
-                                let mut d = drag.borrow_mut();
-                                d.active = true;
-                                d.start_w = c.w;
-                                d.start_h = c.h;
-                                d.start_x = ax;
-                                d.start_y = ay;
-                            }
-                            main.invalidate(Invalidate::Recursive);
-                            eprintln!(
-                                "[resize] start drag: w={} h={} at=({},{})",
-                                drag.borrow().start_w,
-                                drag.borrow().start_h,
-                                ax, ay
-                            );
-                            continue;
-                        }
-
-                        // Иначе — обычный клик/hover.
-                        let is_drag = main.handle_press(lx, ly, e.detail);
-                        if !is_drag {
-                            if main.handle_click(lx, ly, e.detail) {
-                                main.invalidate(Invalidate::Recursive);
-                            }
-                        }
-                    }
-                }
-                x11rb::protocol::Event::MotionNotify(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    let dx = ax - last_mouse.0;
-                    let dy = ay - last_mouse.1;
-                    last_mouse = (ax, ay);
-
-                    // Если тянем ручку — меняем размер кнопки.
-                    if drag.borrow().active {
-                        let d = drag.borrow();
-                        let new_w = (d.start_w + (ax - d.start_x)).max(MIN_W);
-                        let new_h = (d.start_h + (ay - d.start_y)).max(MIN_H);
-                        drop(d);
-
-                        if let Some(c) = main.child_mut(0) {
-                            c.set_size(new_w, new_h);
-                        }
-                        main.layout(Rect::new(0, 0, main.w, main.h));
-                        main.invalidate(Invalidate::Recursive);
-                        eprintln!("[resize] drag: {}x{}", new_w, new_h);
-                    } else {
-                        if main.handle_motion(dx, dy, ax, ay) {
-                            main.invalidate(Invalidate::SelfOnly);
-                        } else if Some(e.event) == main_id {
-                            let (lx, ly) = (ax - main.x, ay - main.y);
-                            if main.handle_hover(lx, ly) {
-                                main.invalidate(Invalidate::SelfOnly);
-                            }
-                        }
-                    }
-                }
-                x11rb::protocol::Event::ButtonRelease(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    if drag.borrow().active {
-                        let d = drag.borrow();
-                        let new_w = (d.start_w + (ax - d.start_x)).max(MIN_W);
-                        let new_h = (d.start_h + (ay - d.start_y)).max(MIN_H);
-                        drop(d);
-                        eprintln!("[resize] end drag: {}x{}", new_w, new_h);
-
-                        if let Some(c) = main.child_mut(0) {
-                            c.set_size(new_w, new_h);
-                        }
-                        drag.borrow_mut().active = false;
-                        main.layout(Rect::new(0, 0, main.w, main.h));
-                        main.invalidate(Invalidate::Recursive);
-                    } else {
-                        main.handle_release(e.detail, ax, ay, Some(&theme));
-                    }
-                }
-                _ => {}
-            }
-        }
-
-        if main.is_dirty() {
-            main.layout(Rect::new(0, 0, main.w, main.h));
-            main.render(&theme);
-            main.clear_dirty();
-        }
     }
-}```
+}
+```
 
 === FILE: examples/Demo.rs ===
 ```
 //! 1000 объектов с разными параметрами — для замера декомпозиции.
 //!
-//! Создаёт 1000 кнопок, распределённых по 6 «профилям»:
-//! - 0: только геометрия (без текста/рамки/колбэков/anchor) — «пустой Child»;
-//! - 1: + текст;
-//! - 2: + текст + рамка;
-//! - 3: + текст + рамка + колбэк (on_click);
-//! - 4: + текст + рамка + колбэк + anchor_state;
-//! - 5: всё выше + картинка (image).
-//!
-//! Печатает:
-//! - size_of::<Field>(), size_of::<Text>(), size_of::<BorderStyle>(),
-//!   size_of::<Callbacks>(), size_of::<Image>(), size_of::<AnchorState>(),
-//!   size_of::<WindowState>(), size_of::<Option<Box<...>>>();
-//! - approx_heap = size_of::<Field>() × 1001;
-//! - RSS после каждого шага и каждые 2 секунды.
-//!
-//! Запуск: cargo run --release --example demo_1000
+//! Запуск: cargo run --release --example Demo
 
-use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use nstk::color::Color;
 use nstk::field::anchor::Anchor;
+use nstk::field::parts::{AnchorState, BorderStyle, Callbacks, Image, Text, WindowState};
 use nstk::field::{apply_alpha, Field, Invalidate, Theme};
-use nstk::field::parts::{
-    AnchorState, BorderStyle, Callbacks, Image, Text, WindowState,
-};
 use nstk::font::Font;
 use nstk::geometry::Rect;
 use nstk::x11::window::WindowType;
@@ -1393,18 +876,18 @@ fn count_fields(f: &Field) -> usize {
     1 + f.children().map(count_fields).sum::<usize>()
 }
 
-/// Создать кнопку с заданным «профилем» холодных частей.
-/// `profile` 0..=5 — см. шапку файла.
 fn make_button(i: usize, profile: u8, x: i32, y: i32) -> Field {
-    let color = Color::rgb(
-        (0x40 + (i % 8) * 0x10) as u8,
-        (0x40 + (i % 4) * 0x20) as u8,
-        (0x40 + (i % 2) * 0x40) as u8,
-    );
+    let r = (0x40 + (i % 8) * 0x10) as u8;
+    let g = (0x40 + (i % 4) * 0x20) as u8;
+    let b = (0x40 + (i % 2) * 0x40) as u8;
+    let color = Color::rgb(r, g, b);
+    let hover = Color::rgb(r.saturating_add(35), g.saturating_add(35), b.saturating_add(35));
+    let pressed = Color::rgb(r.saturating_sub(30), g.saturating_sub(30), b.saturating_sub(30));
+
     let style = ButtonStyle {
         bg: color,
-        bg_hover: color,
-        bg_pressed: color,
+        bg_hover: hover,
+        bg_pressed: pressed,
         text: Color::WHITE,
         border: Some(Color::rgb(0xFF, 0xFF, 0xFF)),
         border_width: 1,
@@ -1414,24 +897,16 @@ fn make_button(i: usize, profile: u8, x: i32, y: i32) -> Field {
 
     let mut btn = Button::new(0, 0, 180, 80, "", style);
 
-    // Профиль 0 — «пустой»: даже текст не задаём (Button::new его ставит,
-    // но мы его очистим, чтобы получить Child без Text).
     if profile == 0 {
         btn.field.clear_text();
         btn.field.clear_image();
-        btn.field.border = None; // убираем рамку, которую ставит Button::new
+        btn.field.set_border(None);
     }
 
-    // Профиль 1 — только текст (Button::new уже поставил).
-    // Профиль 2 — текст + рамка (Button::new уже поставил).
-    // Профиль 3 — + колбэк.
     if profile >= 3 {
-        btn.set_on_click(|_f, _x, _y, _b| {
-            // Ничего не делаем — важно, что колбэк есть.
-        });
+        btn.set_on_click(|_f, _x, _y, _b| {});
     }
 
-    // Профиль 4 — + anchor_state.
     if profile >= 4 {
         btn.field.set_anchor(Anchor::TOP_LEFT);
         btn.field.set_offset_px(x, y);
@@ -1439,7 +914,6 @@ fn make_button(i: usize, profile: u8, x: i32, y: i32) -> Field {
         btn.field.set_position(x, y);
     }
 
-    // Профиль 5 — + картинка (16×16 ARGB, сплошной цвет).
     if profile >= 5 {
         let pixels = vec![color.0; 16 * 16];
         btn.field.set_image(16, 16, pixels);
@@ -1451,7 +925,6 @@ fn make_button(i: usize, profile: u8, x: i32, y: i32) -> Field {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     log("start");
 
-    // ---- Размеры структур ----
     eprintln!(
         "[size] Field={} align={}",
         std::mem::size_of::<Field>(),
@@ -1463,30 +936,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("[size] Image={}", std::mem::size_of::<Image>());
     eprintln!("[size] AnchorState={}", std::mem::size_of::<AnchorState>());
     eprintln!("[size] WindowState={}", std::mem::size_of::<WindowState>());
-    eprintln!(
-        "[size] Option<Box<Text>>={}",
-        std::mem::size_of::<Option<Box<Text>>>()
-    );
-    eprintln!(
-        "[size] Option<Box<BorderStyle>>={}",
-        std::mem::size_of::<Option<Box<BorderStyle>>>()
-    );
-    eprintln!(
-        "[size] Option<Box<Callbacks>>={}",
-        std::mem::size_of::<Option<Box<Callbacks>>>()
-    );
-    eprintln!(
-        "[size] Option<Box<Image>>={}",
-        std::mem::size_of::<Option<Box<Image>>>()
-    );
-    eprintln!(
-        "[size] Option<Box<AnchorState>>={}",
-        std::mem::size_of::<Option<Box<AnchorState>>>()
-    );
-    eprintln!(
-        "[size] Option<Box<WindowState>>={}",
-        std::mem::size_of::<Option<Box<WindowState>>>()
-    );
 
     let x11 = Rc::new(X11Backend::new()?);
     log("after X11Backend::new");
@@ -1494,12 +943,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (sw, sh) = x11.screen_size();
     let screen_rect = Rect::new(0, 0, sw as i32, sh as i32);
 
-    // ---- Окно ----
     let mut main = Field::window_with_type(
         Rc::clone(&x11),
         WindowType::Normal,
         true,
-        100, 100, 900, 700,
+        100,
+        100,
+        900,
+        700,
     )?;
     main.set_title("NSTK - 1000 fields, 6 profiles")?;
     main.set_clamp_to_screen(true);
@@ -1509,8 +960,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     log("after window_with_type");
 
-    // ---- 1000 кнопок: 6 профилей ----
-    // Раскладываем в сетку 25×40 (25 колонок × 40 строк = 1000).
     let cols = 25;
     let cell_w = 180;
     let cell_h = 80;
@@ -1535,7 +984,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     log("after 1000 children");
 
     main.show()?;
-    main.invalidate(Invalidate::Recursive);
 
     let font = Font::load("/usr/share/fonts/corefonts/verdana.ttf")?;
     log("after Font::load");
@@ -1547,13 +995,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         font_size: 14.0,
     };
 
-    let local_rect = Rect::new(0, 0, main.w, main.h);
-    main.layout(local_rect);
-    main.render(&theme);
+    main.layout(Rect::new(0, 0, main.w, main.h));
     main.clear_dirty();
-    log("after first render");
+    log("after layout");
 
-    // ---- Цикл ----
     let fd = x11.as_raw_fd();
     let main_id = main.window_id();
     let mut last_mouse = (0i32, 0i32);
@@ -1565,72 +1010,77 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             last_report = std::time::Instant::now();
         }
 
+        loop {
+            while let Some(ev) = x11.poll_event()? {
+                match ev {
+                    x11rb::protocol::Event::Expose(e) => {
+                        if Some(e.window) == main_id {
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::ConfigureNotify(e) => {
+                        if Some(e.window) == main_id {
+                            let (ex, ey) = (e.x as i32, e.y as i32);
+                            let (ew, eh) = (e.width as i32, e.height as i32);
+                            main.sync_geometry(ex, ey, ew, eh);
+                            main.layout(Rect::new(0, 0, main.w, main.h));
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::ButtonPress(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        last_mouse = (ax, ay);
+                        if Some(e.event) == main_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            let is_drag = main.handle_press(lx, ly, e.detail);
+                            if !is_drag {
+                                let _ = main.handle_click(lx, ly, e.detail);
+                            }
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::MotionNotify(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        let dx = ax - last_mouse.0;
+                        let dy = ay - last_mouse.1;
+                        last_mouse = (ax, ay);
+                        if main.handle_motion(dx, dy, ax, ay) {
+                            main.invalidate(Invalidate::Recursive);
+                        } else if Some(e.event) == main_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            if main.handle_hover(lx, ly) {
+                                main.invalidate(Invalidate::Recursive);
+                            }
+                        }
+                    }
+                    x11rb::protocol::Event::ButtonRelease(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        main.handle_release(e.detail, ax, ay, Some(&theme));
+                        main.invalidate(Invalidate::Recursive);
+                    }
+                    _ => {}
+                }
+            }
+
+            if !main.is_dirty() {
+                break;
+            }
+            main.render(&theme);
+            main.clear_dirty();
+        }
+
         let mut fds = [nix::poll::PollFd::new(
             unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) },
             nix::poll::PollFlags::POLLIN,
         )];
-        match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
-            Ok(0) => {}
+        match nix::poll::poll(&mut fds, nix::poll::PollTimeout::from(2000u16)) {
             Ok(_) => {}
             Err(nix::errno::Errno::EINTR) => continue,
             Err(e) => return Err(format!("poll failed: {e}").into()),
         }
-
-        while let Some(ev) = x11.poll_event()? {
-            match ev {
-                x11rb::protocol::Event::Expose(e) => {
-                    if Some(e.window) == main_id {
-                        main.invalidate(Invalidate::Recursive);
-                    }
-                }
-                x11rb::protocol::Event::ConfigureNotify(e) => {
-                    if Some(e.window) == main_id {
-                        let (ex, ey) = (e.x as i32, e.y as i32);
-                        let (ew, eh) = (e.width as i32, e.height as i32);
-                        main.sync_geometry(ex, ey, ew, eh);
-                    }
-                }
-                x11rb::protocol::Event::ButtonPress(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    last_mouse = (ax, ay);
-                    if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
-                        let is_drag = main.handle_press(lx, ly, e.detail);
-                        if !is_drag {
-                            if main.handle_click(lx, ly, e.detail) {
-                                main.invalidate(Invalidate::SelfOnly);
-                            }
-                        }
-                    }
-                }
-                x11rb::protocol::Event::MotionNotify(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    let dx = ax - last_mouse.0;
-                    let dy = ay - last_mouse.1;
-                    last_mouse = (ax, ay);
-                    if main.handle_motion(dx, dy, ax, ay) {
-                        main.invalidate(Invalidate::SelfOnly);
-                    } else if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
-                        if main.handle_hover(lx, ly) {
-                            main.invalidate(Invalidate::SelfOnly);
-                        }
-                    }
-                }
-                x11rb::protocol::Event::ButtonRelease(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    main.handle_release(e.detail, ax, ay, Some(&theme));
-                }
-                _ => {}
-            }
-        }
-
-        if main.is_dirty() {
-            main.render(&theme);
-            main.clear_dirty();
-        }
     }
-}```
+}
+```
 
 === FILE: examples/font_check.rs ===
 ```
@@ -1703,16 +1153,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 === FILE: examples/handle_event.rs ===
 ```
-//! Панель Dock: перенос по курсору к ближайшему краю + кнопка 🔒/🔓.
-//!
-//! Демо только создаёт панель и кнопку. Вся логика (клик, выбор края,
-//! перенос, strut) — в `Field::handle_event`, цикл — в `Field::run`.
+//! Минималистичная панель Dock по схеме nspanel:
+//! - Тип окна всегда `WindowType::Dock`.
+//! - Кнопка 🔒/🔓 переключает блокировку панели.
+//! - Когда разблокирована (🔓): зажать ЛКМ на панели и тянуть к любому краю
+//!   экрана (верх/низ/лево/право) — панель перепрыгивает на ближайший край,
+//!   при отпускании выставляется strut.
 
+use std::cell::Cell;
+use std::os::fd::BorrowedFd;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use nstk::color::Color;
-use nstk::field::{Field, TextAnchor, Theme};
+use nstk::field::{Field, Invalidate, TextAnchor, Theme};
 use nstk::font::Font;
 use nstk::geometry::Rect;
 use nstk::x11::window::WindowType;
@@ -1721,34 +1175,77 @@ use nstk::x11::X11Backend;
 const PANEL_THICKNESS: i32 = 32;
 const BTN: i32 = 32;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Edge {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+fn nearest_edge(x: i32, y: i32, sw: i32, sh: i32) -> Edge {
+    let d_top = y;
+    let d_bottom = sh - y;
+    let d_left = x;
+    let d_right = sw - x;
+    let min = d_top.min(d_bottom).min(d_left).min(d_right);
+    if min == d_top {
+        Edge::Top
+    } else if min == d_bottom {
+        Edge::Bottom
+    } else if min == d_left {
+        Edge::Left
+    } else {
+        Edge::Right
+    }
+}
+
+fn apply_edge(panel: &mut Field, edge: Edge, sw: i32, sh: i32) {
+    let (rect, radii) = match edge {
+        Edge::Top => (Rect::new(0, 0, sw, PANEL_THICKNESS), (0, 0, 6, 6)),
+        Edge::Bottom => (Rect::new(0, sh - PANEL_THICKNESS, sw, PANEL_THICKNESS), (6, 6, 0, 0)),
+        Edge::Left => (Rect::new(0, 0, PANEL_THICKNESS, sh), (0, 6, 6, 0)),
+        Edge::Right => (Rect::new(sw - PANEL_THICKNESS, 0, PANEL_THICKNESS, sh), (6, 0, 0, 6)),
+    };
+    panel.set_rect(rect);
+    panel.set_border_radius_each(radii.0, radii.1, radii.2, radii.3);
+}
+
+fn apply_strut(panel: &mut Field, edge: Edge, sw: i32, sh: i32) -> Result<(), Box<dyn std::error::Error>> {
+    match edge {
+        Edge::Top => panel.set_strut(2, PANEL_THICKNESS as u32, sw as u32)?,
+        Edge::Bottom => panel.set_strut(3, PANEL_THICKNESS as u32, sw as u32)?,
+        Edge::Left => panel.set_strut(0, PANEL_THICKNESS as u32, sh as u32)?,
+        Edge::Right => panel.set_strut(1, PANEL_THICKNESS as u32, sh as u32)?,
+    }
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let x11 = Rc::new(X11Backend::new()?);
     let (sw, sh) = x11.screen_size();
     let (sw, sh) = (sw as i32, sh as i32);
-    let screen_rect = Rect::new(0, 0, sw, sh);
 
-    // Панель снизу, тип Dock, strut на низ.
+    let mut current_edge = Edge::Bottom;
+
     let mut panel = Field::window_with_type(
         Rc::clone(&x11),
         WindowType::Dock,
         false,
-        0, sh - PANEL_THICKNESS, sw as u16, PANEL_THICKNESS as u16,
+        0,
+        sh - PANEL_THICKNESS,
+        sw as u16,
+        PANEL_THICKNESS as u16,
     )?;
     panel.set_title("Panel")?;
-    panel.set_clamp_to_screen(true);
-    panel.set_bounds(Some(screen_rect));
     panel.set_bg(Some(Color::rgb(0x2A, 0x3A, 0x5A)));
+    apply_edge(&mut panel, current_edge, sw, sh);
+    apply_strut(&mut panel, current_edge, sw, sh)?;
 
-    // Толщина панели (handle_event читает snap_width).
-    panel.set_snap_size(PANEL_THICKNESS, 0);
+    // Блокировка на старте
+    let panel_locked = Rc::new(Cell::new(true));
 
-    // Strut до show, снизу.
-    panel.set_strut(3, PANEL_THICKNESS as u32, sw as u32)?;
-
-    // Старт — заблокирован.
-    panel.lock_drag();
-
-    // Кнопка 🔒/🔓.
+    // Кнопка 🔒/🔓
     let mut btn_lock = Field::new(0, 0, BTN, BTN);
     btn_lock.set_bg(Some(Color::rgb(0x80, 0x00, 0x00)));
     btn_lock.set_bg_hover(Some(Color::rgb(0xA0, 0x00, 0x00)));
@@ -1757,15 +1254,243 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     btn_lock.set_text_size(16.0);
     btn_lock.set_text_color(Color::WHITE);
 
-    let lock = panel.drag_lock_handle();
+    let lock = Rc::clone(&panel_locked);
     btn_lock.set_on_click(move |f, _x, _y, _b| {
-        let new = !lock.get();
-        lock.set(new);
-        f.set_text(if new { "🔒" } else { "🔓" });
+        let next = !lock.get();
+        lock.set(next);
+        f.set_text(if next { "🔒" } else { "🔓" });
+        f.invalidate(Invalidate::SelfOnly);
     });
     panel.add_child(btn_lock);
 
     panel.show()?;
+
+    let font = Font::load_with_fallbacks(
+        "/usr/share/fonts/corefonts/verdana.ttf",
+        &[
+            "/usr/share/fonts/noto/NotoSansSymbols2-Regular.ttf",
+            "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+        ],
+    )?;
+    let theme = Theme {
+        bg: Color::BLACK,
+        fg: Color::WHITE,
+        font: Arc::clone(&font),
+        font_size: 14.0,
+    };
+
+    let fd = x11.as_raw_fd();
+    let panel_id = panel.window_id();
+    let mut dragging_panel = false;
+
+    panel.layout(Rect::new(0, 0, panel.w, panel.h));
+    panel.render(&theme);
+    panel.clear_dirty();
+
+    loop {
+        let mut fds = [nix::poll::PollFd::new(
+            unsafe { BorrowedFd::borrow_raw(fd) },
+            nix::poll::PollFlags::POLLIN,
+        )];
+        match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
+            Ok(_) => {}
+            Err(nix::errno::Errno::EINTR) => continue,
+            Err(e) => return Err(format!("poll failed: {e}").into()),
+        }
+
+        while let Some(ev) = x11.poll_event()? {
+            match ev {
+                x11rb::protocol::Event::ButtonPress(e) => {
+                    if Some(e.event) == panel_id && e.detail == 1 {
+                        let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                        // Если клик по кнопке — отдаём кнопке
+                        if panel.handle_click(lx, ly, e.detail) {
+                            panel.invalidate(Invalidate::SelfOnly);
+                        } else if !panel_locked.get() {
+                            // Иначе, если панель разблокирована — начинаем drag панели
+                            dragging_panel = true;
+                            let _ = panel.clear_strut();
+                            if let Some(id) = panel_id {
+                                let _ = x11.grab_pointer(id);
+                            }
+                        }
+                    }
+                }
+                x11rb::protocol::Event::MotionNotify(e) => {
+                    if dragging_panel {
+                        let (rx, ry) = (e.root_x as i32, e.root_y as i32);
+                        let edge = nearest_edge(rx, ry, sw, sh);
+                        if edge != current_edge {
+                            current_edge = edge;
+                            apply_edge(&mut panel, edge, sw, sh);
+                            panel.layout(Rect::new(0, 0, panel.w, panel.h));
+                            panel.render(&theme);
+                            panel.clear_dirty();
+                        }
+                    } else if Some(e.event) == panel_id {
+                        let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                        if panel.handle_hover(lx, ly) {
+                            panel.invalidate(Invalidate::SelfOnly);
+                        }
+                    }
+                }
+                x11rb::protocol::Event::ButtonRelease(e) => {
+                    if dragging_panel && e.detail == 1 {
+                        dragging_panel = false;
+                        let _ = x11.ungrab_pointer();
+                        let (rx, ry) = (e.root_x as i32, e.root_y as i32);
+                        let edge = nearest_edge(rx, ry, sw, sh);
+                        current_edge = edge;
+                        apply_edge(&mut panel, edge, sw, sh);
+                        let _ = apply_strut(&mut panel, edge, sw, sh);
+                        panel.invalidate(Invalidate::Recursive);
+                    }
+                }
+                x11rb::protocol::Event::Expose(e) => {
+                    if Some(e.window) == panel_id {
+                        panel.invalidate(Invalidate::Recursive);
+                    }
+                }
+                x11rb::protocol::Event::ConfigureNotify(e) => {
+                    if Some(e.window) == panel_id && !dragging_panel {
+                        panel.sync_geometry(
+                            e.x as i32,
+                            e.y as i32,
+                            e.width as i32,
+                            e.height as i32,
+                        );
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        if panel.is_dirty() {
+            panel.layout(Rect::new(0, 0, panel.w, panel.h));
+            panel.render(&theme);
+            panel.clear_dirty();
+        }
+    }
+}
+```
+
+=== FILE: examples/layout_check.rs ===
+```
+//! Проверка: воспроизводит ровно то, что делает `wow` (SetSize → SetPoint →
+//! apply_geometry), с реакцией на нажатие и отжатие кнопки.
+//!
+//! Запуск: cargo run --example layout_check
+
+use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use nstk::color::Color;
+use nstk::field::anchor::Anchor;
+use nstk::field::{apply_alpha, Field, Invalidate, TextAnchor, Theme};
+use nstk::font::Font;
+use nstk::geometry::Rect;
+use nstk::x11::window::WindowType;
+use nstk::x11::X11Backend;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let x11 = Rc::new(X11Backend::new()?);
+    let (sw, sh) = x11.screen_size();
+    let (sw, sh) = (sw as i32, sh as i32);
+    let screen_rect = Rect::new(0, 0, sw, sh);
+
+    // ============================================================
+    // 1. Root-окно TestFrame
+    // ============================================================
+    let mut main = Field::window_with_type(
+        Rc::clone(&x11),
+        WindowType::PopupMenu,
+        false,
+        (sw - 800) / 2,
+        (sh - 600) / 2,
+        800,
+        600,
+    )?;
+    main.set_title("nstk - layout_check")?;
+    main.set_clamp_to_screen(true);
+    main.set_bounds(Some(screen_rect));
+    main.set_bg(Some(Color::rgb(0x28, 0x28, 0x50)));
+
+    main.set_size(400, 300);
+    main.apply_geometry()?;
+
+    main.set_anchor(Anchor::CENTER);
+    main.set_offset_px(0, 0);
+    main.apply_geometry()?;
+
+    // ============================================================
+    // 2. Кнопка TestButton
+    // ============================================================
+    let mut btn = Field::new(0, 0, 100, 100);
+    btn.set_bg(Some(Color::rgb(0x40, 0x80, 0x40)));
+    btn.set_bg_hover(Some(Color::rgb(0x50, 0x98, 0x50)));
+    btn.set_bg_pressed(Some(Color::rgb(0x28, 0x55, 0x28)));
+    btn.set_border(Some(Color::rgb(0x80, 0xC0, 0x80)));
+    btn.set_border_hover(Some(Color::WHITE));
+    btn.set_border_pressed(Some(Color::rgb(0xFF, 0xE0, 0x40)));
+    btn.set_border_width(1);
+    btn.set_text("Button");
+    btn.set_text_anchor(TextAnchor::Center { padding: 4 });
+    btn.set_text_size(13.0);
+    btn.set_text_color(Color::WHITE);
+
+    btn.set_size(200, 60);
+    btn.set_anchor(Anchor::CENTER);
+    btn.set_offset_px(0, 0);
+    btn.apply_geometry()?;
+
+    let clicked = Rc::new(Cell::new(false));
+    let clicked_cb = Rc::clone(&clicked);
+    btn.set_on_click(move |f, x, y, b| {
+        eprintln!("[PRESS] button at ({},{}) button={}", x, y, b);
+        clicked_cb.set(true);
+        f.set_text("PRESSED!");
+        f.invalidate(Invalidate::SelfOnly);
+    });
+
+    let btn_idx = main.add_child(btn);
+
+    // ============================================================
+    // 3. Жёлтая метка TestLabel (широкая, внутри верхнего края окна)
+    // ============================================================
+    let mut label = Field::new(0, 0, 200, 28);
+    label.set_text("Hello, wow!");
+    label.set_text_anchor(TextAnchor::Center { padding: 2 });
+    label.set_text_size(14.0);
+    label.set_text_color(Color::rgb(0xFF, 0xE0, 0x40));
+
+    label.set_anchor(Anchor::TOP_CENTER);
+    label.set_offset_px(0, 10);
+    label.apply_geometry()?;
+
+    main.add_child(label);
+
+    // ============================================================
+    // 4. Фиолетовый квадрат TestTexture
+    // ============================================================
+    let mut tex = Field::new(0, 0, 32, 32);
+    tex.set_bg(Some(Color::rgb(0x80, 0x40, 0xC0)));
+    tex.set_border(Some(Color::rgb(0xC0, 0x80, 0xFF)));
+    tex.set_border_width(1);
+    tex.set_on_draw(|buf, area, _theme, alpha| {
+        buf.fill_rect(area, apply_alpha(Color::rgb(0x80, 0x40, 0xC0), alpha));
+    });
+
+    tex.set_anchor(Anchor::BOTTOM_RIGHT);
+    tex.set_offset_px(-10, -10);
+    tex.apply_geometry()?;
+
+    main.add_child(tex);
+
+    // ============================================================
+    // 5. Показать окно и запустить цикл
+    // ============================================================
+    main.show()?;
 
     let font = Font::load("/usr/share/fonts/corefonts/verdana.ttf")?;
     let theme = Theme {
@@ -1775,20 +1500,108 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         font_size: 14.0,
     };
 
-    // Весь цикл (poll + poll_event + handle_event + render) — в run.
-    panel.run(x11, &theme)?;
+    main.layout(Rect::new(0, 0, main.w, main.h));
+    main.render(&theme);
+    main.clear_dirty();
 
-    Ok(())
-}```
+    // ============================================================
+    // 6. Цикл событий
+    // ============================================================
+    let fd = x11.as_raw_fd();
+    let main_id = main.window_id();
+    let mut last_mouse = (0i32, 0i32);
+
+    loop {
+        loop {
+            while let Some(ev) = x11.poll_event()? {
+                match ev {
+                    x11rb::protocol::Event::Expose(e) => {
+                        if Some(e.window) == main_id {
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::ConfigureNotify(e) => {
+                        if Some(e.window) == main_id {
+                            main.sync_geometry(
+                                e.x as i32,
+                                e.y as i32,
+                                e.width as i32,
+                                e.height as i32,
+                            );
+                            main.layout(Rect::new(0, 0, main.w, main.h));
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::ButtonPress(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        last_mouse = (ax, ay);
+                        if Some(e.event) == main_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            let is_drag = main.handle_press(lx, ly, e.detail);
+                            if !is_drag {
+                                let _ = main.handle_click(lx, ly, e.detail);
+                            }
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::MotionNotify(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        let dx = ax - last_mouse.0;
+                        let dy = ay - last_mouse.1;
+                        last_mouse = (ax, ay);
+                        if main.handle_motion(dx, dy, ax, ay) {
+                            main.invalidate(Invalidate::Recursive);
+                        } else if Some(e.event) == main_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            if main.handle_hover(lx, ly) {
+                                main.invalidate(Invalidate::Recursive);
+                            }
+                        }
+                    }
+                    x11rb::protocol::Event::ButtonRelease(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        let was_pressed = main
+                            .child(btn_idx)
+                            .map(|c| c.is_pressed())
+                            .unwrap_or(false);
+                        main.handle_release(e.detail, ax, ay, Some(&theme));
+                        if was_pressed {
+                            if let Some(b) = main.child_mut(btn_idx) {
+                                eprintln!("[RELEASE] button released");
+                                b.set_text("RELEASED!");
+                            }
+                        }
+                        main.invalidate(Invalidate::Recursive);
+                    }
+                    _ => {}
+                }
+            }
+
+            if !main.is_dirty() {
+                break;
+            }
+            main.render(&theme);
+            main.clear_dirty();
+        }
+
+        let mut fds = [nix::poll::PollFd::new(
+            unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) },
+            nix::poll::PollFlags::POLLIN,
+        )];
+        match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
+            Ok(_) => {}
+            Err(nix::errno::Errno::EINTR) => continue,
+            Err(e) => return Err(format!("poll failed: {e}").into()),
+        }
+    }
+}
+```
 
 === FILE: examples/one_button.rs ===
 ```
-//! Окно и кнопка — раздельно, кнопка строго через `nstk::button`.
-//! `make_window()` создаёт окно, `make_button()` — `Button` из
-//! `src/button/widget.rs`, затем `into_field()`.
-//!
-//! Запуск: cargo run --example button_only
+//! Окно и кнопка — раздельно, кнопка через `nstk::button` без таймаутов.
 
+use std::os::fd::BorrowedFd;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -1801,7 +1614,6 @@ use nstk::geometry::Rect;
 use nstk::x11::window::WindowType;
 use nstk::x11::X11Backend;
 
-/// Создать главное окно (без детей).
 fn make_window(
     x11: &Rc<X11Backend>,
     x: i32,
@@ -1823,15 +1635,8 @@ fn make_window(
     Ok(win)
 }
 
-/// Создать кнопку строго через `Button`/`ButtonStyle`.
-/// Возвращает `Field` (результат `Button::into_field`).
 fn make_button(label: &str) -> Field {
-    let btn = Button::new(
-        0, 0, 200, 60,
-        label,
-        ButtonStyle::default(),
-    );
-
+    let btn = Button::new(0, 0, 200, 60, label, ButtonStyle::default());
     let mut field = btn.into_field();
     field.set_anchor(Anchor::CENTER);
     field.set_offset_px(0, 0);
@@ -1844,18 +1649,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (sw, sh) = x11.screen_size();
     let (sw, sh) = (sw as i32, sh as i32);
 
-    // ---- Окно ----
-    let mut main = make_window(
-        &x11,
-        (sw - 800) / 2,
-        (sh - 600) / 2,
-        800,
-        600,
-    )?;
-
-    // ---- Кнопка (через nstk::button) ----
-    let button = make_button("Кнопка");
-    main.add_child(button);
+    let mut main = make_window(&x11, (sw - 800) / 2, (sh - 600) / 2, 800, 600)?;
+    main.add_child(make_button("Кнопка"));
 
     main.show()?;
     main.invalidate(Invalidate::Recursive);
@@ -1873,7 +1668,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     main.render(&theme);
     main.clear_dirty();
 
-    // ---- Цикл событий ----
     let fd = x11.as_raw_fd();
     let main_id = main.window_id();
     let mut last_mouse = (0i32, 0i32);
@@ -1881,7 +1675,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     loop {
         let mut fds = [nix::poll::PollFd::new(
-            unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) },
+            unsafe { BorrowedFd::borrow_raw(fd) },
             nix::poll::PollFlags::POLLIN,
         )];
         match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
@@ -1900,8 +1694,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 x11rb::protocol::Event::ConfigureNotify(e) => {
                     if Some(e.window) == main_id {
                         main.sync_geometry(
-                            e.x as i32, e.y as i32,
-                            e.width as i32, e.height as i32,
+                            e.x as i32,
+                            e.y as i32,
+                            e.width as i32,
+                            e.height as i32,
                         );
                         let (w, h) = (main.w, main.h);
                         main.layout(Rect::new(0, 0, w, h));
@@ -1911,12 +1707,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let (ax, ay) = (e.root_x as i32, e.root_y as i32);
                     last_mouse = (ax, ay);
                     if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
+                        let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                         let is_drag = main.handle_press(lx, ly, e.detail);
-                        if !is_drag {
-                            if main.handle_click(lx, ly, e.detail) {
-                                main.invalidate(Invalidate::SelfOnly);
-                            }
+                        if !is_drag && main.handle_click(lx, ly, e.detail) {
+                            main.invalidate(Invalidate::SelfOnly);
                         }
                         if !grabbing {
                             if let Some(id) = main_id {
@@ -1934,7 +1728,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if main.handle_motion(dx, dy, ax, ay) {
                         main.invalidate(Invalidate::SelfOnly);
                     } else if Some(e.event) == main_id || grabbing {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
+                        let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                         if main.handle_hover(lx, ly) {
                             main.invalidate(Invalidate::SelfOnly);
                         }
@@ -1958,14 +1752,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             main.clear_dirty();
         }
     }
-}```
+}
+```
 
 === FILE: examples/one_file_button.rs ===
 ```
-//! Одна кнопка в центре — точно как в button_demo.rs (рабочий паттерн).
-//!
-//! Запуск: cargo run --example one_button_ok
+//! Одна кнопка в центре: встроенные `set_on_click` и `set_on_release`.
 
+use std::os::fd::BorrowedFd;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -1988,41 +1782,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Rc::clone(&x11),
         WindowType::Normal,
         true,
-        100, 100, 800, 600,
+        100,
+        100,
+        800,
+        600,
     )?;
     main.set_title("NSTK - One Button OK")?;
     main.set_clamp_to_screen(true);
     main.set_bounds(Some(screen_rect));
 
-    // ← как в button_demo.rs: фон через on_draw
-    main.on_draw = Some(Rc::new(
+    main.set_on_draw(
         |buf: &mut PixelBuffer, area: Rect, _theme: &Theme, alpha: f32| {
             buf.fill_rect(area, apply_alpha(Color::rgb(0x1E, 0x1E, 0x28), alpha));
         },
-    ));
+    );
 
-    // ← как в button_demo.rs: ButtonStyle с одинаковыми bg/bg_hover/bg_pressed
-    let style = ButtonStyle {
-        bg: Color::rgb(0x30, 0x60, 0x80),
-        bg_hover: Color::rgb(0x30, 0x60, 0x80),
-        bg_pressed: Color::rgb(0x30, 0x60, 0x80),
-        text: Color::WHITE,
-        border: Some(Color::rgb(0x80, 0x80, 0x80)),
-        border_width: 1,
-        border_radius: (8, 8, 8, 8),
-        ..Default::default()
-    };
+    let mut btn = Button::new(0, 0, 200, 40, "Кнопка", ButtonStyle::default());
+    btn.set_on_click(|f, x, y, b| {
+        println!("[PRESS] Кнопка нажата at ({}, {}) button={}", x, y, b);
+        f.set_text("Нажато!");
+    });
+    btn.set_on_release(|f, x, y, b| {
+        println!("[RELEASE] Кнопка отжата at ({}, {}) button={}", x, y, b);
+        f.set_text("Отжато!");
+    });
 
-    let btn = Button::new(0, 0, 200, 40, "Кнопка", style);
     let mut field = btn.into_field();
-    field.set_anchor(Anchor::CENTER);       // ← в центре, а не TOP_CENTER
+    field.set_anchor(Anchor::CENTER);
     field.set_offset_px(0, 0);
     field.set_text_size(13.0);
-    field.set_text_color(Color::WHITE);
     main.add_child(field);
 
     main.show()?;
-    main.invalidate(Invalidate::Recursive);
 
     let font = Font::load("/usr/share/fonts/corefonts/verdana.ttf")?;
     let theme = Theme {
@@ -2036,101 +1827,102 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let main_id = main.window_id();
     let mut last_mouse = (0i32, 0i32);
 
-    let local_rect = Rect::new(0, 0, main.w, main.h);
-    main.layout(local_rect);
+    main.layout(Rect::new(0, 0, main.w, main.h));
+    main.clear_dirty();
 
     loop {
+        loop {
+            while let Some(ev) = x11.poll_event()? {
+                match ev {
+                    x11rb::protocol::Event::Expose(e) => {
+                        if Some(e.window) == main_id {
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::ConfigureNotify(e) => {
+                        if Some(e.window) == main_id {
+                            main.sync_geometry(
+                                e.x as i32,
+                                e.y as i32,
+                                e.width as i32,
+                                e.height as i32,
+                            );
+                            main.layout(Rect::new(0, 0, main.w, main.h));
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::ButtonPress(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        last_mouse = (ax, ay);
+                        if Some(e.event) == main_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            let is_drag = main.handle_press(lx, ly, e.detail);
+                            if !is_drag {
+                                let _ = main.handle_click(lx, ly, e.detail);
+                            }
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::MotionNotify(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        let dx = ax - last_mouse.0;
+                        let dy = ay - last_mouse.1;
+                        last_mouse = (ax, ay);
+                        if main.handle_motion(dx, dy, ax, ay) {
+                            main.invalidate(Invalidate::Recursive);
+                        } else if Some(e.event) == main_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            if main.handle_hover(lx, ly) {
+                                main.invalidate(Invalidate::Recursive);
+                            }
+                        }
+                    }
+                    x11rb::protocol::Event::ButtonRelease(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        main.handle_release(e.detail, ax, ay, Some(&theme));
+                        main.invalidate(Invalidate::Recursive);
+                    }
+                    _ => {}
+                }
+            }
+
+            if !main.is_dirty() {
+                break;
+            }
+            main.render(&theme);
+            main.clear_dirty();
+        }
+
         let mut fds = [nix::poll::PollFd::new(
-            unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) },
+            unsafe { BorrowedFd::borrow_raw(fd) },
             nix::poll::PollFlags::POLLIN,
         )];
         match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
-            Ok(0) => {}
             Ok(_) => {}
             Err(nix::errno::Errno::EINTR) => continue,
             Err(e) => return Err(format!("poll failed: {e}").into()),
         }
-
-        while let Some(ev) = x11.poll_event()? {
-            match ev {
-                x11rb::protocol::Event::Expose(e) => {
-                    if Some(e.window) == main_id {
-                        main.invalidate(Invalidate::Recursive);
-                    }
-                }
-                x11rb::protocol::Event::ConfigureNotify(e) => {
-                    if Some(e.window) == main_id {
-                        let (ex, ey) = (e.x as i32, e.y as i32);
-                        let (ew, eh) = (e.width as i32, e.height as i32);
-                        main.sync_geometry(ex, ey, ew, eh);
-                    }
-                }
-                x11rb::protocol::Event::ButtonPress(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    last_mouse = (ax, ay);
-                    if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
-                        let is_drag = main.handle_press(lx, ly, e.detail);
-                        if !is_drag {
-                            if main.handle_click(lx, ly, e.detail) {
-                                main.invalidate(Invalidate::SelfOnly);
-                            }
-                        }
-                    }
-                }
-                x11rb::protocol::Event::MotionNotify(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    let dx = ax - last_mouse.0;
-                    let dy = ay - last_mouse.1;
-                    last_mouse = (ax, ay);
-                    if main.handle_motion(dx, dy, ax, ay) {
-                        main.invalidate(Invalidate::SelfOnly);
-                    } else if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
-                        if main.handle_hover(lx, ly) {
-                            main.invalidate(Invalidate::SelfOnly);
-                        }
-                    }
-                }
-                x11rb::protocol::Event::ButtonRelease(e) => {
-                    let (ax, ay) = (e.root_x as i32, e.root_y as i32);
-                    main.handle_release(e.detail, ax, ay, Some(&theme));
-                }
-                _ => {}
-            }
-        }
-
-        if main.is_dirty() {
-            main.render(&theme);
-            main.clear_dirty();
-        }
     }
-}```
+}
+```
 
 === FILE: examples/panel_popup_mem.rs ===
 ```
-//! Замер памяти: панель Dock + попап-окно (PopupMenu).
-//!
-//! - Панель Dock 1920×32 внизу, strut, без виджетов.
-//! - ЛКМ по панели — открыть попап в точке курсора.
-//! - ЛКМ вне попапа — закрыть.
-//! - В консоль печатается RSS (VmRSS) после каждого шага и каждые 2с.
-//!
-//! Запуск: cargo run --release --example panel_popup_mem
+//! Минимум: панель (32px внизу) + кнопка + 1 PopupMenu с 4 пунктами.
+//! Печатает RSS в /proc/self/status после каждого шага, чтобы видно было
+//! сколько памяти уходит на каждый объект.
 
-use std::os::fd::BorrowedFd;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use nstk::color::Color;
-use nstk::field::{apply_alpha, Field, Invalidate, TextAnchor, Theme};
+use nstk::field::{apply_alpha, Field, Invalidate, Theme};
 use nstk::font::Font;
 use nstk::geometry::Rect;
-use nstk::popup_menu::{PopupMenu, PopupMenuItem};
+use nstk::popup_menu::{MenuActionKind, PopupMenu, PopupMenuItem, PopupMenuStyle};
 use nstk::x11::window::WindowType;
 use nstk::x11::X11Backend;
-
-const THICKNESS: i32 = 32;
+use nstk::{Button, ButtonStyle};
 
 fn rss_kb() -> u64 {
     std::fs::read_to_string("/proc/self/status")
@@ -2144,22 +1936,22 @@ fn rss_kb() -> u64 {
         .unwrap_or(0)
 }
 
-fn log_rss(tag: &str) {
+fn log(tag: &str) {
     eprintln!("[mem] {tag}: {} KB", rss_kb());
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    log_rss("start");
+    log("start");
 
     let x11 = Rc::new(X11Backend::new()?);
-    log_rss("after X11Backend::new");
+    log("after X11Backend::new");
 
     let (sw, sh) = x11.screen_size();
     let (sw, sh) = (sw as i32, sh as i32);
     let screen_rect = Rect::new(0, 0, sw, sh);
 
     let font = Font::load("/usr/share/fonts/corefonts/verdana.ttf")?;
-    log_rss("after Font::load");
+    log("after Font::load");
 
     let theme = Theme {
         bg: Color::BLACK,
@@ -2172,37 +1964,143 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Rc::clone(&x11),
         WindowType::Dock,
         false,
-        0, sh - THICKNESS, sw as u16, THICKNESS as u16,
+        0,
+        sh - 32,
+        sw as u16,
+        32,
     )?;
-    log_rss("after panel window_with_type");
-
-    panel.set_title("mem-panel")?;
+    panel.set_title("panel")?;
     panel.set_clamp_to_screen(true);
     panel.set_bounds(Some(screen_rect));
-    panel.set_strut(3, THICKNESS as u32, sw as u32)?;
-    panel.lock_drag();
-    panel.on_draw = Some(Rc::new(|buf, area, _theme, alpha| {
-        buf.fill_rect(area, apply_alpha(Color::rgb(0x2A, 0x3A, 0x5A), alpha));
-    }));
+    panel.set_on_draw(|buf, area, _theme, alpha| {
+        buf.fill_rect(area, apply_alpha(Color::rgb(0x20, 0x20, 0x28), alpha));
+    });
+    log("after panel window");
+
+    let style = ButtonStyle {
+        bg: Color::rgb(0x38, 0x38, 0x48),
+        bg_hover: Color::rgb(0x50, 0x50, 0x68),
+        bg_pressed: Color::rgb(0x28, 0x28, 0x38),
+        text: Color::WHITE,
+        border: Some(Color::rgb(0x70, 0x70, 0x80)),
+        border_width: 1,
+        border_radius: (4, 4, 4, 4),
+        ..Default::default()
+    };
+
+    let btn = Button::new(4, 2, 100, 28, "Меню", style);
+    let mut btn_field = btn.into_field();
+    btn_field.set_text_size(12.0);
+    btn_field.set_text_color(Color::WHITE);
+    panel.add_child(btn_field);
+    log("after button");
 
     panel.show()?;
-    panel.invalidate(Invalidate::Recursive);
-    panel.layout(Rect::new(0, 0, panel.w, panel.h));
-    log_rss("after panel show+layout");
-
-    let mut menu: Option<PopupMenu> = None;
+    log("after panel.show");
 
     let fd = x11.as_raw_fd();
-    let mut last_report = std::time::Instant::now();
+    let panel_id = panel.window_id();
+
+    let mut active_menu: Option<PopupMenu> = None;
+
+    panel.layout(Rect::new(0, 0, panel.w, panel.h));
+    panel.clear_dirty();
 
     loop {
-        if last_report.elapsed().as_secs() >= 2 {
-            log_rss("periodic");
-            last_report = std::time::Instant::now();
+        loop {
+            while let Some(ev) = x11.poll_event()? {
+                match ev {
+                    x11rb::protocol::Event::Expose(e) => {
+                        if Some(e.window) == panel_id {
+                            panel.invalidate(Invalidate::Recursive);
+                        } else if let Some(m) = &mut active_menu {
+                            if Some(e.window) == m.window_id() {
+                                m.invalidate();
+                            }
+                        }
+                    }
+                    x11rb::protocol::Event::ButtonPress(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+
+                        if let Some(m) = &mut active_menu {
+                            if m.handle_click_root(ax, ay, e.detail) {
+                                active_menu = None;
+                                log("after menu close");
+                                continue;
+                            }
+                        }
+
+                        if Some(e.event) == panel_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            if lx >= 4 && lx < 104 && ly >= 2 && ly < 30 {
+                                if active_menu.is_some() {
+                                    active_menu = None;
+                                    log("after menu toggle close");
+                                } else {
+                                    log("before PopupMenu::new");
+                                    let items = vec![
+                                        PopupMenuItem::new(
+                                            "Пункт 1",
+                                            MenuActionKind::Closure(Rc::new(|| println!("1"))),
+                                        ),
+                                        PopupMenuItem::new(
+                                            "Пункт 2",
+                                            MenuActionKind::Closure(Rc::new(|| println!("2"))),
+                                        ),
+                                        PopupMenuItem::new(
+                                            "Пункт 3",
+                                            MenuActionKind::Closure(Rc::new(|| println!("3"))),
+                                        ),
+                                        PopupMenuItem::new(
+                                            "Пункт 4",
+                                            MenuActionKind::Closure(Rc::new(|| println!("4"))),
+                                        ),
+                                    ];
+                                    let mut menu = PopupMenu::new(
+                                        Rc::clone(&x11),
+                                        items,
+                                        PopupMenuStyle::default(),
+                                    )?;
+                                    menu.show_at(4, sh - 32 - 4, &theme)?;
+                                    active_menu = Some(menu);
+                                    log("after PopupMenu::show_at");
+                                }
+                            }
+                        }
+                    }
+                    x11rb::protocol::Event::MotionNotify(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        if let Some(m) = &mut active_menu {
+                            m.handle_motion_root(ax, ay);
+                        } else if Some(e.event) == panel_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            if panel.handle_hover(lx, ly) {
+                                panel.invalidate(Invalidate::Recursive);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            let menu_dirty = active_menu.as_ref().map(|m| m.is_dirty()).unwrap_or(false);
+            if !panel.is_dirty() && !menu_dirty {
+                break;
+            }
+            if panel.is_dirty() {
+                panel.render(&theme);
+                panel.clear_dirty();
+            }
+            if let Some(m) = &mut active_menu {
+                if m.is_dirty() {
+                    m.render(&theme);
+                    m.clear_dirty();
+                }
+            }
         }
 
         let mut fds = [nix::poll::PollFd::new(
-            unsafe { BorrowedFd::borrow_raw(fd) },
+            unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) },
             nix::poll::PollFlags::POLLIN,
         )];
         match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
@@ -2210,51 +2108,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Err(nix::errno::Errno::EINTR) => continue,
             Err(e) => return Err(format!("poll failed: {e}").into()),
         }
-
-        while let Some(ev) = x11.poll_event()? {
-            if let Some(m) = menu.as_mut() {
-                if m.handle_event(&ev, &theme) {
-                    if !m.is_open() {
-                        menu = None;
-                        log_rss("after menu closed");
-                    }
-                    continue;
-                }
-            }
-
-            match ev {
-                x11rb::protocol::Event::ButtonPress(e) => {
-                    if Some(e.event) == panel.window_id() && e.detail == 1 {
-                        let (rx, ry) = (e.root_x as i32, e.root_y as i32);
-
-                        let items = vec![
-                            PopupMenuItem::new("Пункт 1", || println!("1")),
-                            PopupMenuItem::new("Пункт 2", || println!("2")),
-                            PopupMenuItem::new("Пункт 3", || println!("3")),
-                            PopupMenuItem::new("Пункт 4", || println!("4")),
-                        ];
-                        let mut m = PopupMenu::new(items);
-                        if m.open(Rc::clone(&x11), rx, ry, screen_rect).is_ok() {
-                            menu = Some(m);
-                            log_rss("after menu opened");
-                        }
-                    }
-                }
-                x11rb::protocol::Event::Expose(e) => {
-                    if Some(e.window) == panel.window_id() {
-                        panel.invalidate(Invalidate::Recursive);
-                    }
-                }
-                _ => {}
-            }
-        }
-
-        if panel.is_dirty() {
-            panel.render(&theme);
-            panel.clear_dirty();
-        }
     }
-}```
+}
+```
 
 === FILE: examples/panel_popup_radii.rs ===
 ```
@@ -3347,6 +3203,254 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 }```
+
+=== FILE: examples/resize_demo.rs ===
+```
+//! Демка: изменение размера кнопки за правый нижний угол (с сохранением штатной анимации кнопки).
+//!
+//! Запуск: cargo run --example resize_demo
+
+use std::rc::Rc;
+use std::sync::Arc;
+
+use nstk::color::Color;
+use nstk::field::anchor::Anchor;
+use nstk::field::{apply_alpha, Field, Invalidate, Theme};
+use nstk::font::Font;
+use nstk::geometry::Rect;
+use nstk::x11::window::WindowType;
+use nstk::x11::X11Backend;
+use nstk::{Button, ButtonStyle};
+
+const MIN_W: i32 = 40;
+const MIN_H: i32 = 20;
+const HANDLE: i32 = 16;
+
+struct DragState {
+    active: bool,
+    start_w: i32,
+    start_h: i32,
+    start_x: i32,
+    start_y: i32,
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let x11 = Rc::new(X11Backend::new()?);
+    let (sw, sh) = x11.screen_size();
+    let screen_rect = Rect::new(0, 0, sw as i32, sh as i32);
+
+    let mut main = Field::window_with_type(
+        Rc::clone(&x11),
+        WindowType::Normal,
+        true,
+        100,
+        100,
+        800,
+        600,
+    )?;
+    main.set_title("NSTK - Resize by bottom-right corner")?;
+    main.set_clamp_to_screen(true);
+    main.set_bounds(Some(screen_rect));
+
+    main.set_on_draw(|buf, area, _theme, alpha| {
+        buf.fill_rect(area, apply_alpha(Color::rgb(0x1E, 0x1E, 0x28), alpha));
+    });
+
+    let style = ButtonStyle {
+        bg: Color::rgb(0x30, 0x60, 0x80),
+        bg_hover: Color::rgb(0x40, 0x80, 0xA0),
+        bg_pressed: Color::rgb(0x20, 0x40, 0x60),
+        text: Color::WHITE,
+        border: Some(Color::rgb(0xFF, 0xFF, 0xFF)),
+        border_hover: Some(Color::rgb(0xC0, 0xE0, 0xFF)),
+        border_pressed: Some(Color::rgb(0xFF, 0xD0, 0x40)),
+        border_width: 2,
+        border_radius: (8, 8, 8, 8),
+    };
+
+    let drag = Rc::new(std::cell::RefCell::new(DragState {
+        active: false,
+        start_w: 0,
+        start_h: 0,
+        start_x: 0,
+        start_y: 0,
+    }));
+
+    // Ручка ресайза как дочерний Field внутри кнопки (не перекрывает on_draw самой кнопки!)
+    let mut handle = Field::new(0, 0, HANDLE, HANDLE);
+    handle.set_anchor(Anchor::BOTTOM_RIGHT);
+    handle.set_offset_px(0, 0);
+    let drag_draw = Rc::clone(&drag);
+    handle.set_on_draw(move |buf, area, _theme, alpha| {
+        let handle_color = if drag_draw.borrow().active {
+            Color::rgb(0xFF, 0xFF, 0x00)
+        } else {
+            Color::rgb(0xC0, 0xC0, 0xC0)
+        };
+        buf.fill_rect(area, apply_alpha(handle_color, alpha));
+        buf.draw_rounded_border(
+            area,
+            (2, 2, 2, 2),
+            1,
+            apply_alpha(Color::rgb(0x00, 0x00, 0x00), alpha),
+        );
+        for i in 0..4 {
+            let off = i * 4;
+            buf.fill_rect(
+                Rect::new(area.x + off, area.y + HANDLE - 2, 2, 2),
+                apply_alpha(Color::rgb(0x60, 0x60, 0x60), alpha),
+            );
+        }
+    });
+
+    let btn = Button::new(0, 0, 240, 100, "Тяни за угол", style);
+    let mut field = btn.into_field();
+    field.set_anchor(Anchor::CENTER);
+    field.set_offset_px(0, 0);
+    field.add_child(handle);
+    main.add_child(field);
+
+    main.show()?;
+
+    let font = Font::load("/usr/share/fonts/corefonts/verdana.ttf")?;
+    let theme = Theme {
+        bg: Color::BLACK,
+        fg: Color::WHITE,
+        font: Arc::clone(&font),
+        font_size: 14.0,
+    };
+
+    main.layout(Rect::new(0, 0, main.w, main.h));
+    main.clear_dirty();
+
+    let fd = x11.as_raw_fd();
+    let main_id = main.window_id();
+    let mut last_mouse = (0i32, 0i32);
+
+    loop {
+        loop {
+            while let Some(ev) = x11.poll_event()? {
+                match ev {
+                    x11rb::protocol::Event::Expose(e) => {
+                        if Some(e.window) == main_id {
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::ConfigureNotify(e) => {
+                        if Some(e.window) == main_id {
+                            let (ex, ey) = (e.x as i32, e.y as i32);
+                            let (ew, eh) = (e.width as i32, e.height as i32);
+                            main.sync_geometry(ex, ey, ew, eh);
+                            main.layout(Rect::new(0, 0, main.w, main.h));
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::ButtonPress(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        last_mouse = (ax, ay);
+                        if Some(e.event) == main_id && e.detail == 1 {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+
+                            let hit_handle = if let Some(c) = main.child(0) {
+                                let hx = c.x + c.w - HANDLE;
+                                let hy = c.y + c.h - HANDLE;
+                                lx >= hx && lx < hx + HANDLE && ly >= hy && ly < hy + HANDLE
+                            } else {
+                                false
+                            };
+
+                            if hit_handle {
+                                if let Some(c) = main.child(0) {
+                                    let mut d = drag.borrow_mut();
+                                    d.active = true;
+                                    d.start_w = c.w;
+                                    d.start_h = c.h;
+                                    d.start_x = ax;
+                                    d.start_y = ay;
+                                }
+                                if let Some(id) = main_id {
+                                    let _ = x11.grab_pointer(id);
+                                }
+                                main.invalidate(Invalidate::Recursive);
+                                continue;
+                            }
+
+                            let is_drag = main.handle_press(lx, ly, e.detail);
+                            if !is_drag {
+                                let _ = main.handle_click(lx, ly, e.detail);
+                            }
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    x11rb::protocol::Event::MotionNotify(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        let dx = ax - last_mouse.0;
+                        let dy = ay - last_mouse.1;
+                        last_mouse = (ax, ay);
+
+                        if drag.borrow().active {
+                            let d = drag.borrow();
+                            let new_w = (d.start_w + (ax - d.start_x) * 2).max(MIN_W);
+                            let new_h = (d.start_h + (ay - d.start_y) * 2).max(MIN_H);
+                            drop(d);
+
+                            if let Some(c) = main.child_mut(0) {
+                                c.set_size(new_w, new_h);
+                            }
+                            main.layout(Rect::new(0, 0, main.w, main.h));
+                            main.invalidate(Invalidate::Recursive);
+                        } else if main.handle_motion(dx, dy, ax, ay) {
+                            main.invalidate(Invalidate::Recursive);
+                        } else if Some(e.event) == main_id {
+                            let (lx, ly) = (e.event_x as i32, e.event_y as i32);
+                            if main.handle_hover(lx, ly) {
+                                main.invalidate(Invalidate::Recursive);
+                            }
+                        }
+                    }
+                    x11rb::protocol::Event::ButtonRelease(e) => {
+                        let (ax, ay) = (e.root_x as i32, e.root_y as i32);
+                        if drag.borrow().active && e.detail == 1 {
+                            let d = drag.borrow();
+                            let new_w = (d.start_w + (ax - d.start_x) * 2).max(MIN_W);
+                            let new_h = (d.start_h + (ay - d.start_y) * 2).max(MIN_H);
+                            drop(d);
+                            let _ = x11.ungrab_pointer();
+
+                            if let Some(c) = main.child_mut(0) {
+                                c.set_size(new_w, new_h);
+                            }
+                            drag.borrow_mut().active = false;
+                            main.layout(Rect::new(0, 0, main.w, main.h));
+                            main.invalidate(Invalidate::Recursive);
+                        } else {
+                            main.handle_release(e.detail, ax, ay, Some(&theme));
+                            main.invalidate(Invalidate::Recursive);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            if !main.is_dirty() {
+                break;
+            }
+            main.render(&theme);
+            main.clear_dirty();
+        }
+
+        let mut fds = [nix::poll::PollFd::new(
+            unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) },
+            nix::poll::PollFlags::POLLIN,
+        )];
+        match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
+            Ok(_) => {}
+            Err(nix::errno::Errno::EINTR) => continue,
+            Err(e) => return Err(format!("poll failed: {e}").into()),
+        }
+    }
+}
+```
 
 === FILE: examples/slider_demo.rs ===
 ```
@@ -4897,6 +5001,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 }```
 
+=== FILE: README.md ===
+```
+# nstk
+
+Лёгкий GUI-тулкит для X11 на Rust, созданный как графическое ядро среды рабочего стола **NSDE** (используется в панели `nspanel` и оконном менеджере `nswm`).
+
+## Основные возможности
+
+* **Событийная отрисовка без лишних перерисовок:** программный 2D-рендеринг через `tiny-skia` с инкрементальной инвалидацией дерева элементов (`Invalidate::SelfOnly`, `Invalidate::Recursive`) и выводом в X11 через `x11rb` (включая поддержку ARGB-прозрачности).
+* **Дерево элементов (`Field`):** универсальный базовый примитив с поддержкой вложенности, слоёв (`layer`), отступов, выравнивания, якорей (`Anchor`), индивидуальных радиусов скругления для каждого угла и состояний наведения/нажатия (`hover`, `pressed`).
+* **Готовые виджеты:**
+  * `Button` — интерактивные кнопки с состояниями и колбэками.
+  * `Slider` — горизонтальные и вертикальные ползунки с плавным перетаскиванием.
+  * `PopupMenu` — всплывающие контекстные меню с автоматическим клампингом по экрану и поддержкой **вложенных многоуровневых подменю** (`with_submenu`).
+* **Работа с изображениями и шрифтами:** загрузка и масштабирование PNG/TGA (`ImageLoader`) и растеризация шрифтов с поддержкой UTF-8.
+* **Таймеры и окна:** создание дочерних и оверлейных X11-окон (`WindowType::PopupMenu`, `Dock`, `Normal`), захват указателя мыши и встроенный планировщик таймеров.
+
+## Сборка и запуск примеров
+
+    cargo build --release
+
+В директории `examples/` находятся демонстрационные стенды для проверки компонентов тулкита:
+
+    DISPLAY=:0 cargo run --example popup_showcase
+    DISPLAY=:0 cargo run --example slider_popup
+    DISPLAY=:0 cargo run --example anchor_demo
+```
+
 === FILE: src/buffer.rs ===
 ```
 //! Пиксельный буфер ARGB (u32) и его shared-обёртка.
@@ -5247,9 +5379,17 @@ impl Button {
         F: FnMut(&mut Field, i32, i32, u8) + 'static,
     {
         self.field.set_on_click(move |field, x, y, b| {
-            field.set_pressed(false);
             f(field, x, y, b);
         });
+        self
+    }
+
+    /// Установить свой колбэк отжатия.
+    pub fn set_on_release<F>(&mut self, f: F) -> &mut Self
+    where
+        F: FnMut(&mut Field, i32, i32, u8) + 'static,
+    {
+        self.field.set_on_release(f);
         self
     }
 
@@ -5723,6 +5863,13 @@ impl Field {
     {
         self.callbacks_mut().on_hover = Some(Box::new(f));
     }
+
+    pub fn set_on_release<F>(&mut self, f: F)
+    where
+        F: FnMut(&mut Field, i32, i32, u8) + 'static,
+    {
+        self.callbacks_mut().on_release = Some(Box::new(f));
+    }
 }```
 
 === FILE: src/field/api/clamp.rs ===
@@ -5806,9 +5953,9 @@ impl Field {
         if self.bounds != bounds {
             self.bounds = bounds;
             self.clamp_self();
-            let self_rect = self.rect();
+            let local_rect = Rect::new(0, 0, self.w, self.h);
             for child in &mut self.children {
-                child.layout(self_rect);
+                child.layout(local_rect);
             }
             self.dirty = true;
         }
@@ -5827,7 +5974,8 @@ impl Field {
             }
         }
     }
-}```
+}
+```
 
 === FILE: src/field/api/dirty.rs ===
 ```
@@ -6595,6 +6743,12 @@ impl Field {
         if self.pressed {
             self.pressed = false;
             self.dirty = true;
+            if let Some(mut cb) = self.callbacks.as_mut().and_then(|c| c.on_release.take()) {
+                cb(self, cursor_x, cursor_y, button);
+                if let Some(c) = self.callbacks.as_mut() {
+                    c.on_release = Some(cb);
+                }
+            }
         }
         for child in self.children.iter_mut() {
             child.handle_release(button, cursor_x, cursor_y, theme);
@@ -7424,86 +7578,34 @@ impl BorderStyle {
 
 === FILE: src/field/parts/callbacks.rs ===
 ```
-//! Колбэки поля: клик, hover, клавиши, своя отрисовка.
-//!
-//! Одна ответственность: хранить `Option<...>` для четырёх колбэков
-//! и давать к ним доступ. Никакой логики вызова — это `event.rs` /
-//! `render/*`. Здесь только структура.
-//!
-//! Вынесено из `Field` в `Option<Box<Callbacks>>`, потому что у
-//! большинства `Child` колбэков нет (`None` = 8 байт вместо ~56).
+//! Колбэки события для `Field`.
 
 use std::rc::Rc;
 
 use crate::buffer::PixelBuffer;
-use crate::field::{ClickFn, DrawFn, HoverFn, KeyFn, Theme};
+use crate::field::{Field, Theme};
 use crate::geometry::Rect;
 
-/// Колбэки поля. Все поля — `Option`, потому что у большинства
-/// полей их нет.
 pub struct Callbacks {
-    pub on_click: Option<ClickFn>,
-    pub on_hover: Option<HoverFn>,
-    pub on_key: Option<KeyFn>,
-    pub on_draw: Option<Rc<DrawFn>>,
+    pub on_click: Option<Box<dyn FnMut(&mut Field, i32, i32, u8)>>,
+    pub on_release: Option<Box<dyn FnMut(&mut Field, i32, i32, u8)>>,
+    pub on_hover: Option<Box<dyn FnMut(&mut Field, i32, i32) -> bool>>,
+    pub on_key: Option<Box<dyn FnMut(&mut Field, char, u16) -> bool>>,
+    pub on_draw: Option<Rc<dyn Fn(&mut PixelBuffer, Rect, &Theme, f32)>>,
 }
 
 impl Default for Callbacks {
     fn default() -> Self {
         Self {
             on_click: None,
+            on_release: None,
             on_hover: None,
             on_key: None,
             on_draw: None,
         }
     }
 }
-
-impl Callbacks {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Есть ли хоть один колбэк.
-    pub fn is_empty(&self) -> bool {
-        self.on_click.is_none()
-            && self.on_hover.is_none()
-            && self.on_key.is_none()
-            && self.on_draw.is_none()
-    }
-
-    /// Установить `on_click`.
-    pub fn set_on_click<F>(&mut self, f: F)
-    where
-        F: FnMut(&mut crate::field::Field, i32, i32, u8) + 'static,
-    {
-        self.on_click = Some(Box::new(f));
-    }
-
-    /// Установить `on_hover`.
-    pub fn set_on_hover<F>(&mut self, f: F)
-    where
-        F: FnMut(&mut crate::field::Field, i32, i32) -> bool + 'static,
-    {
-        self.on_hover = Some(Box::new(f));
-    }
-
-    /// Установить `on_key`.
-    pub fn set_on_key<F>(&mut self, f: F)
-    where
-        F: FnMut(&mut crate::field::Field, char, u16) -> bool + 'static,
-    {
-        self.on_key = Some(Box::new(f));
-    }
-
-    /// Установить `on_draw`.
-    pub fn set_on_draw<F>(&mut self, f: F)
-    where
-        F: Fn(&mut PixelBuffer, Rect, &Theme, f32) + 'static,
-    {
-        self.on_draw = Some(Rc::new(f));
-    }
-}```
+```
 
 === FILE: src/field/parts/image.rs ===
 ```
@@ -9860,10 +9962,11 @@ pub use field::{
 pub use font::Font;
 pub use geometry::Rect;
 pub use img::{Filter, ImageLoader};
-pub use popup_menu::{PopupMenu, PopupMenuItem, PopupStyle};
+pub use popup_menu::{MenuActionKind, PopupMenu, PopupMenuItem, PopupStyle};
 pub use slider::{Orientation, Slider, SliderStyle};
 pub use timer::Timer;
-pub use x11::X11Backend;```
+pub use x11::X11Backend;
+```
 
 === FILE: src/popup_menu/mod.rs ===
 ```
@@ -9871,11 +9974,12 @@ pub use x11::X11Backend;```
 
 pub mod widget;
 
-pub use widget::{PopupMenu, PopupMenuItem, PopupStyle};```
+pub use widget::{MenuActionKind, PopupMenu, PopupMenuItem, PopupStyle};
+```
 
 === FILE: src/popup_menu/widget.rs ===
 ```
-//! Виджет "Всплывающее меню" (PopupMenu).
+//! Виджет "Всплывающее меню" (PopupMenu) с поддержкой вложенных подменю.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -9892,24 +9996,33 @@ const DEFAULT_SEP_H: i32 = 9;
 const DEFAULT_PAD: i32 = 5;
 const DEFAULT_WIDTH: i32 = 220;
 
+#[derive(Clone)]
+pub enum MenuActionKind {
+    None,
+    Run(String),
+    CloseGroup(Vec<u32>),
+    TogglePanelLock,
+    ToggleWidgetsLock,
+}
+
+#[derive(Clone)]
 pub struct PopupMenuItem {
     pub label: String,
-    pub on_click: Box<dyn FnMut()>,
+    pub action: MenuActionKind,
     pub icon: Option<(i32, i32, Vec<u32>)>,
     pub shortcut: Option<String>,
+    pub submenu: Option<Vec<PopupMenuItem>>,
     pub is_separator: bool,
 }
 
 impl PopupMenuItem {
-    pub fn new<F>(label: impl Into<String>, on_click: F) -> Self
-    where
-        F: FnMut() + 'static,
-    {
+    pub fn new(label: impl Into<String>, action: MenuActionKind) -> Self {
         Self {
             label: label.into(),
-            on_click: Box::new(on_click),
+            action,
             icon: None,
             shortcut: None,
+            submenu: None,
             is_separator: false,
         }
     }
@@ -9924,12 +10037,18 @@ impl PopupMenuItem {
         self
     }
 
+    pub fn with_submenu(mut self, items: Vec<PopupMenuItem>) -> Self {
+        self.submenu = Some(items);
+        self
+    }
+
     pub fn separator() -> Self {
         Self {
             label: String::new(),
-            on_click: Box::new(|| {}),
+            action: MenuActionKind::None,
             icon: None,
             shortcut: None,
+            submenu: None,
             is_separator: true,
         }
     }
@@ -9975,6 +10094,11 @@ pub struct PopupMenu {
     pub height: Option<i32>,
     popup_field: Option<Field>,
     action_idx: Rc<RefCell<Option<usize>>>,
+    on_execute: Option<Rc<RefCell<dyn FnMut(&MenuActionKind)>>>,
+    item_rects: Vec<Option<Rect>>,
+    active_submenu: Option<(usize, Box<PopupMenu>)>,
+    x11_cache: Option<Rc<X11Backend>>,
+    screen_rect_cache: Rect,
 }
 
 impl PopupMenu {
@@ -9988,7 +10112,20 @@ impl PopupMenu {
             height: None,
             popup_field: None,
             action_idx: Rc::new(RefCell::new(None)),
+            on_execute: None,
+            item_rects: Vec::new(),
+            active_submenu: None,
+            x11_cache: None,
+            screen_rect_cache: Rect::new(0, 0, 1920, 1080),
         }
+    }
+
+    pub fn with_executor<F>(mut self, f: F) -> Self
+    where
+        F: FnMut(&MenuActionKind) + 'static,
+    {
+        self.on_execute = Some(Rc::new(RefCell::new(f)));
+        self
     }
 
     pub fn with_style(mut self, style: PopupStyle) -> Self {
@@ -10017,6 +10154,11 @@ impl PopupMenu {
     }
 
     pub fn contains(&self, x: i32, y: i32) -> bool {
+        if let Some((_, sub)) = &self.active_submenu {
+            if sub.contains(x, y) {
+                return true;
+            }
+        }
         self.popup_field
             .as_ref()
             .map(|p| p.rect().contains(x, y))
@@ -10030,16 +10172,43 @@ impl PopupMenu {
         y: i32,
         screen_rect: Rect,
     ) -> Result<(), Box<dyn std::error::Error>> {
+        self.open_internal(x11, x, y, screen_rect, true)
+    }
+
+    fn open_internal(
+        &mut self,
+        x11: Rc<X11Backend>,
+        x: i32,
+        y: i32,
+        screen_rect: Rect,
+        grab: bool,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         self.close();
+        self.x11_cache = Some(Rc::clone(&x11));
+        self.screen_rect_cache = screen_rect;
 
         let total_items_h: i32 = self
             .items
             .iter()
             .map(|it| if it.is_separator { DEFAULT_SEP_H } else { self.item_h })
             .sum();
-        let h = self.height.unwrap_or(self.pad * 2 + total_items_h);
 
-        let max_x = (screen_rect.w - self.width).max(0);
+        let max_screen_h = (screen_rect.h - 16).max(self.item_h + self.pad * 2);
+        let raw_h = self.height.unwrap_or(self.pad * 2 + total_items_h);
+
+        let cols = if raw_h > max_screen_h && total_items_h > 0 {
+            ((raw_h as f32) / (max_screen_h as f32)).ceil() as i32
+        } else {
+            1
+        }
+        .max(1);
+
+        let items_per_col = ((self.items.len() as f32) / (cols as f32)).ceil() as usize;
+        let col_w = self.width;
+        let total_w = col_w * cols;
+        let h = raw_h.min(max_screen_h);
+
+        let max_x = (screen_rect.w - total_w).max(0);
         let max_y = (screen_rect.h - h).max(0);
         let cx = x.clamp(screen_rect.x, screen_rect.x + max_x);
         let cy = y.clamp(screen_rect.y, screen_rect.y + max_y);
@@ -10050,13 +10219,13 @@ impl PopupMenu {
             false,
             cx,
             cy,
-            self.width as u16,
+            total_w as u16,
             h as u16,
         )?;
 
         p.set_title("menu")?;
         p.set_clamp_to_screen(true);
-        p.set_grab_pointer(true);
+        p.set_grab_pointer(grab);
 
         let style = self.style;
         let w_radius = style.window_radius;
@@ -10070,21 +10239,33 @@ impl PopupMenu {
             );
         });
 
-        let item_w = self.width - 2 * self.pad;
+        self.item_rects = vec![None; self.items.len()];
+        let item_w = col_w - 2 * self.pad;
+        let mut cur_col = 0;
         let mut cur_y = self.pad;
+        let mut count_in_col = 0usize;
 
         for (i, item) in self.items.iter().enumerate() {
+            if cols > 1 && count_in_col >= items_per_col && cur_col + 1 < cols {
+                cur_col += 1;
+                cur_y = self.pad;
+                count_in_col = 0;
+            }
+            let base_x = cur_col * col_w + self.pad;
+
             if item.is_separator {
                 let line_y = cur_y + DEFAULT_SEP_H / 2;
-                let mut sep = Field::new(self.pad + 8, line_y, (item_w - 16).max(1), 1);
+                let mut sep = Field::new(base_x + 8, line_y, (item_w - 16).max(1), 1);
                 sep.set_bg(Some(style.border));
                 sep.set_layer(0);
                 p.add_child(sep);
                 cur_y += DEFAULT_SEP_H;
+                count_in_col += 1;
                 continue;
             }
 
-            let mut f = Field::new(self.pad, cur_y, item_w, self.item_h);
+            let mut f = Field::new(base_x, cur_y, item_w, self.item_h);
+            self.item_rects[i] = Some(Rect::new(base_x, cur_y, item_w, self.item_h));
 
             f.set_bg(Some(Color::TRANSPARENT));
             f.set_bg_hover(Some(style.bg_hover));
@@ -10095,8 +10276,15 @@ impl PopupMenu {
             f.set_border_hover(Some(style.border_hover));
             f.set_border_width(1);
 
-            let sc_reserved = if item.shortcut.is_some() { 64 } else { 0 };
-            let label_w = (item_w - sc_reserved).max(40);
+            let has_sub = item.submenu.is_some();
+            let right_reserved = if has_sub {
+                24
+            } else if item.shortcut.is_some() {
+                64
+            } else {
+                0
+            };
+            let label_w = (item_w - right_reserved).max(40);
             let mut lbl_field = Field::new(0, 0, label_w, self.item_h);
             lbl_field.set_bg(Some(Color::TRANSPARENT));
             lbl_field.set_text(&item.label);
@@ -10110,7 +10298,17 @@ impl PopupMenu {
                 f.set_image(iw, ih, pixels.clone());
             }
 
-            if let Some(sc) = &item.shortcut {
+            if has_sub {
+                let mut arrow_field = Field::new(0, 0, 20, self.item_h);
+                arrow_field.set_bg(Some(Color::TRANSPARENT));
+                arrow_field.set_text(">");
+                arrow_field.set_text_anchor(TextAnchor::Center { padding: 2 });
+                arrow_field.set_text_size(12.0);
+                arrow_field.set_text_color(apply_alpha(style.text_color, 0.7));
+                arrow_field.set_anchor(Anchor::CENTER_RIGHT);
+                arrow_field.set_offset_px(-4, 0);
+                f.add_child(arrow_field);
+            } else if let Some(sc) = &item.shortcut {
                 let sc_w = 60;
                 let mut sc_field = Field::new(0, 0, sc_w, self.item_h);
                 sc_field.set_bg(Some(Color::TRANSPARENT));
@@ -10131,13 +10329,16 @@ impl PopupMenu {
 
             p.add_child(f);
             cur_y += self.item_h;
+            count_in_col += 1;
         }
 
         p.apply_geometry()?;
         p.show()?;
 
-        if let Some(id) = p.window_id() {
-            let _ = x11.grab_pointer(id);
+        if grab {
+            if let Some(id) = p.window_id() {
+                let _ = x11.grab_pointer(id);
+            }
         }
 
         p.invalidate(Invalidate::Recursive);
@@ -10147,7 +10348,24 @@ impl PopupMenu {
         Ok(())
     }
 
+    fn close_submenu(&mut self) {
+        if let Some((_, mut sub)) = self.active_submenu.take() {
+            sub.close_without_ungrab();
+        }
+    }
+
+    fn close_without_ungrab(&mut self) {
+        self.close_submenu();
+        if let Some(mut p) = self.popup_field.take() {
+            p.grab_pointer = false;
+            if p.visible {
+                let _ = p.hide();
+            }
+        }
+    }
+
     pub fn close(&mut self) {
+        self.close_submenu();
         if let Some(p) = self.popup_field.take() {
             if let Some(x11) = p.x11() {
                 let _ = x11.ungrab_pointer();
@@ -10158,12 +10376,100 @@ impl PopupMenu {
         }
     }
 
+    fn open_submenu_for(&mut self, idx: usize, parent_rect: Rect, theme: &Theme) {
+        if let Some((cur_idx, _)) = &self.active_submenu {
+            if *cur_idx == idx {
+                return;
+            }
+        }
+        self.close_submenu();
+
+        let Some(item) = self.items.get(idx) else {
+            return;
+        };
+        let Some(sub_items) = item.submenu.clone() else {
+            return;
+        };
+        let Some(item_rect) = self.item_rects.get(idx).and_then(|r| *r) else {
+            return;
+        };
+        let Some(x11) = self.x11_cache.as_ref().map(Rc::clone) else {
+            return;
+        };
+
+        let mut sub_menu = PopupMenu::new(sub_items)
+            .with_style(self.style)
+            .with_item_size(self.item_h, self.pad)
+            .with_width(self.width);
+
+        if let Some(exec) = &self.on_execute {
+            sub_menu.on_execute = Some(Rc::clone(exec));
+        }
+
+        // Небольшое перекрытие (4px) с родительским окном, чтобы при переходе мыши не было зазора
+        let sub_x_right = parent_rect.x + parent_rect.w - 4;
+        let sub_x_left = parent_rect.x - self.width + 4;
+        let sub_x = if sub_x_right + self.width <= self.screen_rect_cache.right() {
+            sub_x_right
+        } else {
+            sub_x_left.max(self.screen_rect_cache.x)
+        };
+        let sub_y = parent_rect.y + item_rect.y;
+
+        if sub_menu
+            .open_internal(x11, sub_x, sub_y, self.screen_rect_cache, false)
+            .is_ok()
+        {
+            if let Some(sp) = sub_menu.popup_field.as_mut() {
+                sp.render(theme);
+                sp.clear_dirty();
+            }
+            self.active_submenu = Some((idx, Box::new(sub_menu)));
+        }
+    }
+
     pub fn handle_event(&mut self, ev: &x11rb::protocol::Event, theme: &Theme) -> bool {
+        // 1. Если мышь или клик в активном подменю — отдаём событие ему
+        let mut sub_closed_by_action = false;
+        if let Some((_, sub)) = self.active_submenu.as_mut() {
+            let hit_sub = match ev {
+                x11rb::protocol::Event::ButtonPress(e) => {
+                    sub.contains(e.root_x as i32, e.root_y as i32)
+                }
+                x11rb::protocol::Event::MotionNotify(e) => {
+                    sub.contains(e.root_x as i32, e.root_y as i32)
+                }
+                x11rb::protocol::Event::ButtonRelease(e) => {
+                    sub.contains(e.root_x as i32, e.root_y as i32)
+                }
+                x11rb::protocol::Event::Expose(_) => true,
+                _ => false,
+            };
+
+            if hit_sub {
+                sub.handle_event(ev, theme);
+                if !sub.is_open() {
+                    sub_closed_by_action = true;
+                } else {
+                    return true;
+                }
+            }
+        }
+
+        if sub_closed_by_action {
+            self.close();
+            return true;
+        }
+
+        // 2. Обрабатываем событие в родительском меню
         let Some(mut p) = self.popup_field.take() else {
             return false;
         };
+        let parent_rect = p.rect();
 
         let mut handled = false;
+        let mut hovered_item: Option<usize> = None;
+
         match ev {
             x11rb::protocol::Event::ButtonPress(e) => {
                 let (ax, ay) = (e.root_x as i32, e.root_y as i32);
@@ -10179,6 +10485,16 @@ impl PopupMenu {
                 let _ = p.handle_motion(0, 0, ax, ay);
                 if p.handle_hover(lx, ly) {
                     p.invalidate(Invalidate::SelfOnly);
+                }
+                for (i, r_opt) in self.item_rects.iter().enumerate() {
+                    if let Some(r) = r_opt {
+                        // Проверяем попадание по Y строки (включая отступы по бокам),
+                        // чтобы подменю не мигало при движении курсора к краю окна
+                        if ly >= r.y && ly < r.y + r.h && lx >= 0 && lx < parent_rect.w {
+                            hovered_item = Some(i);
+                            break;
+                        }
+                    }
                 }
                 handled = true;
             }
@@ -10202,14 +10518,29 @@ impl PopupMenu {
                 p.clear_dirty();
             }
             self.popup_field = Some(p);
+        } else {
+            self.close_submenu();
+        }
+
+        // Открываем подменю при наведении на раздел или закрываем, только если курсор перешёл на другой пункт
+        if let Some(h_idx) = hovered_item {
+            if self.items.get(h_idx).and_then(|it| it.submenu.as_ref()).is_some() {
+                self.open_submenu_for(h_idx, parent_rect, theme);
+            } else {
+                self.close_submenu();
+            }
         }
 
         let selected = self.action_idx.borrow_mut().take();
         if let Some(idx) = selected {
-            self.close();
-            if let Some(item) = self.items.get_mut(idx) {
-                if !item.is_separator {
-                    (item.on_click)();
+            let has_sub = self.items.get(idx).and_then(|it| it.submenu.as_ref()).is_some();
+            if has_sub {
+                self.open_submenu_for(idx, parent_rect, theme);
+            } else {
+                let action = self.items.get(idx).map(|it| it.action.clone());
+                self.close();
+                if let (Some(act), Some(exec)) = (action, self.on_execute.as_ref()) {
+                    (exec.borrow_mut())(&act);
                 }
             }
         }

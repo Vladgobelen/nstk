@@ -208,6 +208,12 @@ impl Field {
         if self.pressed {
             self.pressed = false;
             self.dirty = true;
+            if let Some(mut cb) = self.callbacks.as_mut().and_then(|c| c.on_release.take()) {
+                cb(self, cursor_x, cursor_y, button);
+                if let Some(c) = self.callbacks.as_mut() {
+                    c.on_release = Some(cb);
+                }
+            }
         }
         for child in self.children.iter_mut() {
             child.handle_release(button, cursor_x, cursor_y, theme);

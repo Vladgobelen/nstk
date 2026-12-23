@@ -7,7 +7,7 @@ use nstk::color::Color;
 use nstk::field::{Field, Invalidate, TextAnchor, Theme};
 use nstk::font::Font;
 use nstk::geometry::Rect;
-use nstk::popup_menu::{PopupMenu, PopupMenuItem};
+use nstk::popup_menu::{MenuActionKind, PopupMenu, PopupMenuItem};
 use nstk::x11::window::WindowType;
 use nstk::x11::X11Backend;
 
@@ -32,11 +32,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     panel.set_text_size(14.0);
     panel.set_text_color(Color::WHITE);
 
-    panel.show()?;
-    panel.invalidate(Invalidate::Recursive);
-
-    let mut menu: Option<PopupMenu> = None;
-
     let font = Font::load("/usr/share/fonts/corefonts/verdana.ttf")?;
     let theme = Theme {
         bg: Color::BLACK,
@@ -46,6 +41,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     panel.layout(Rect::new(0, 0, panel.w, panel.h));
+    panel.render(&theme);
+    panel.clear_dirty();
+    panel.show()?;
+
+    let mut menu: Option<PopupMenu> = None;
 
     let fd = x11.as_raw_fd();
     loop {
@@ -73,15 +73,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if Some(e.event) == panel.window_id() {
                     let (rx, ry) = (e.root_x as i32, e.root_y as i32);
 
-                    if menu.is_some() {
-                        menu = None;
+                    if let Some(mut m) = menu.take() {
+                        m.close();
                     } else {
                         let items = vec![
-                            PopupMenuItem::new("Пункт 1", || println!("item 1")),
-                            PopupMenuItem::new("Пункт 2", || println!("item 2")),
-                            PopupMenuItem::new("Пункт 3", || println!("item 3")),
+                            PopupMenuItem::new("Пункт 1", MenuActionKind::Run("item 1".into())),
+                            PopupMenuItem::new("Пункт 2", MenuActionKind::Run("item 2".into())),
+                            PopupMenuItem::new("Пункт 3", MenuActionKind::Run("item 3".into())),
                         ];
-                        let mut m = PopupMenu::new(items);
+                        let mut m = PopupMenu::new(items).with_executor(|act| {
+                            if let MenuActionKind::Run(msg) = act {
+                                println!("{msg}");
+                            }
+                        });
                         if m.open(Rc::clone(&x11), rx, ry, screen_rect).is_ok() {
                             menu = Some(m);
                         }

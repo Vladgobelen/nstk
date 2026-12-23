@@ -43,4 +43,11 @@ impl Field {
     {
         self.callbacks_mut().on_hover = Some(Box::new(f));
     }
+
+    pub fn set_on_release<F>(&mut self, f: F)
+    where
+        F: FnMut(&mut Field, i32, i32, u8) + 'static,
+    {
+        self.callbacks_mut().on_release = Some(Box::new(f));
+    }
 }

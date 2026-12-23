@@ -31,14 +31,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     win.set_bounds(Some(screen_rect));
 
     // Фон — через on_draw, как в button_demo.rs.
-    win.on_draw = Some(Rc::new(
+    win.set_on_draw(
         |buf: &mut PixelBuffer, area: Rect, _theme: &Theme, alpha: f32| {
             buf.fill_rect(area, apply_alpha(Color::rgb(0x1E, 0x1E, 0x28), alpha));
         },
-    ));
-
-    win.show()?;
-    win.invalidate(Invalidate::Recursive);
+    );
 
     // ---- Шрифт + тема ----
     let font = Font::load("/usr/share/fonts/corefonts/verdana.ttf")?;
@@ -54,6 +51,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     win.layout(local_rect);
     win.render(&theme);
     win.clear_dirty();
+    win.show()?;
 
     // ---- Цикл событий ----
     let fd = x11.as_raw_fd();
@@ -65,7 +63,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             nix::poll::PollFlags::POLLIN,
         )];
         match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
-            Ok(0) => {}
             Ok(_) => {}
             Err(nix::errno::Errno::EINTR) => continue,
             Err(e) => return Err(format!("poll failed: {e}").into()),
@@ -83,6 +80,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let (ex, ey) = (e.x as i32, e.y as i32);
                         let (ew, eh) = (e.width as i32, e.height as i32);
                         win.sync_geometry(ex, ey, ew, eh);
+                        win.layout(Rect::new(0, 0, win.w, win.h));
                     }
                 }
                 _ => {}

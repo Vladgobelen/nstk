@@ -36,16 +36,14 @@ fn menu_item(
 
     let hover = Rc::new(Cell::new(false));
     let h = Rc::clone(&hover);
-    f.on_draw = Some(Rc::new(
-        move |buf: &mut PixelBuffer, area: Rect, _theme: &Theme, alpha: f32| {
-            let c = if h.get() {
-                Color::rgb(0x3A, 0x5A, 0x8A)
-            } else {
-                Color::rgb(0x2A, 0x2A, 0x38)
-            };
-            buf.fill_rounded_rect(area, (3, 3, 3, 3), apply_alpha(c, alpha));
-        },
-    ));
+    f.set_on_draw(move |buf: &mut PixelBuffer, area: Rect, _theme: &Theme, alpha: f32| {
+        let c = if h.get() {
+            Color::rgb(0x3A, 0x5A, 0x8A)
+        } else {
+            Color::rgb(0x2A, 0x2A, 0x38)
+        };
+        buf.fill_rounded_rect(area, (3, 3, 3, 3), apply_alpha(c, alpha));
+    });
 
     let h = Rc::clone(&hover);
     f.set_on_hover(move |field, _x, _y| {
@@ -101,18 +99,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     main.set_title("NSTK - Popup Long Text Fit")?;
     main.set_clamp_to_screen(true);
     main.set_bounds(Some(screen_rect));
-    main.on_draw = Some(Rc::new(
+    main.set_on_draw(
         |buf: &mut PixelBuffer, area: Rect, _theme: &Theme, alpha: f32| {
             buf.fill_rect(area, apply_alpha(Color::rgb(0x1E, 0x1E, 0x28), alpha));
         },
-    ));
+    );
     main.set_text("ПКМ — открыть попап (узкие кнопки, длинный текст)");
     main.set_text_anchor(TextAnchor::Center { padding: 4 });
     main.set_text_size(14.0);
     main.set_text_color(Color::WHITE);
-
-    main.show()?;
-    main.invalidate(Invalidate::Recursive);
 
     // ---- Попап ----
     let mut popup: Option<Field> = None;
@@ -142,6 +137,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut last_mouse = (0i32, 0i32);
 
     main.layout(Rect::new(0, 0, main.w, main.h));
+    main.render(&theme);
+    main.clear_dirty();
+    main.show()?;
 
     loop {
         let mut fds = [nix::poll::PollFd::new(
@@ -213,7 +211,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         p.set_title("menu")?;
                         p.set_clamp_to_screen(true);
                         p.set_bounds(Some(screen_rect));
-                        p.on_draw = Some(Rc::new(
+                        p.set_on_draw(
                             |buf: &mut PixelBuffer,
                              area: Rect,
                              _theme: &Theme,
@@ -230,7 +228,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     apply_alpha(Color::rgb(0x60, 0x60, 0x80), alpha),
                                 );
                             },
-                        ));
+                        );
 
                         for (i, (label, one_line)) in items.iter().enumerate() {
                             p.add_child(menu_item(
@@ -249,9 +247,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         p.set_position(cx, cy);
                         p.apply_geometry()?;
 
-                        p.show()?;
-                        p.invalidate(Invalidate::Recursive);
                         p.layout(Rect::new(0, 0, p.w, p.h));
+                        p.render(&theme);
+                        p.clear_dirty();
+                        p.show()?;
 
                         popup = Some(p);
                     } else if is_popup {

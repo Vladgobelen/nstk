@@ -36,7 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     main.set_title("NSTK - Slider Demo")?;
     main.set_clamp_to_screen(true);
     main.set_bounds(Some(screen_rect));
-    main.on_draw = Some(Rc::new(|buf, area, _theme, alpha| {
+    main.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rect(area, apply_alpha(Color::rgb(0x1E, 0x1E, 0x28), alpha));
         let grid = apply_alpha(Color::rgb(0x2A, 0x2A, 0x38), alpha);
         let mut x = area.x;
@@ -49,34 +49,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             buf.fill_rect(Rect::new(area.x, y, area.w, 1), grid);
             y += 40;
         }
-    }));
+    });
 
     // ---- Заголовок ----
     let mut title = Field::new(0, 0, 720, 40);
-    title.on_draw = Some(Rc::new(|buf, area, _theme, alpha| {
+    title.set_on_draw(|buf, area, _theme, alpha| {
         buf.fill_rect(area, apply_alpha(Color::rgb(0x2A, 0x3A, 0x5A), alpha));
-    }));
+    });
     title.set_text("SLIDER DEMO — тяни ползунки, значения видны ниже");
     title.set_text_anchor(TextAnchor::Center { padding: 4 });
     title.set_text_size(14.0);
     title.set_text_color(Color::WHITE);
     main.add_child(title);
 
-    // ---- Метки-значения (обновляются из колбэков) ----
-    // Храним индексы в дереве, чтобы потом менять текст через child_mut.
+    // ---- Метки-значения ----
     let mut vol_value_label = Field::new(40, 70, 320, 50);
     vol_value_label.set_text("Volume: 50");
     vol_value_label.set_text_size(28.0);
     vol_value_label.set_text_color(Color::rgb(0x80, 0xC0, 0xFF));
     vol_value_label.set_text_anchor(TextAnchor::TopLeft { padding: 0 });
-    main.add_child(vol_value_label);
+    let vol_label_idx = main.add_child(vol_value_label);
 
     let mut bright_value_label = Field::new(420, 70, 260, 50);
     bright_value_label.set_text("Brightness: 50");
     bright_value_label.set_text_size(28.0);
     bright_value_label.set_text_color(Color::rgb(0xE0, 0xC0, 0x40));
     bright_value_label.set_text_anchor(TextAnchor::TopLeft { padding: 0 });
-    main.add_child(bright_value_label);
+    let bright_label_idx = main.add_child(bright_value_label);
 
     // ---- Горизонтальный слайдер: Volume 0..100, шаг 1 ----
     let mut volume = Slider::new(
@@ -90,31 +89,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
     );
 
-    // Индекс метки volume в дереве (посчитаем после add_child).
-    // on_change обновляет текст метки; т.к. main.add_child уже позади,
-    // индекс стабилен.
-    // Порядок добавления: title=0, vol_label=1, bright_label=2, ...
-    let vol_label_idx = 1usize;
-
-    // on_change: пишем в метку.
-    // Колбэк получает только f64, поэтому ловим main через Rc<RefCell<Option<Field>>>?
-    // Проще: держим Rc<Cell<f64>> и в loop'е проверяем — но это костыль.
-    // Лучше: on_change обновляет текст через слайб-хэндл, который мы
-    // сохраним в Rc<RefCell<Option<Slider>>>. Но Slider уже в дереве...
-    //
-    // Самый простой рабочий путь: держим Rc<Cell<f64>> и в главном цикле
-    // каждый кадр сверяем и обновляем метки. Тогда on_change не нужен.
-    //
-    // Ниже — именно так: слайдеры кладём в main как Field, а их
-    // актуальное value читаем в цикле через `main.child_mut(i)`? Нет —
-    // там Field, не Slider. Поэтому value храним в Rc<Cell> отдельно.
-
     let vol_value = Rc::new(std::cell::Cell::new(50.0f64));
     let bright_value = Rc::new(std::cell::Cell::new(50.0f64));
 
-    // on_change пишет в общий Rc<Cell> + помечает main dirty.
-    // main у нас переместится в цикл, поэтому dirty пометим через
-    // отдельный флаг, который проверим в цикле.
     let vol_dirty = Rc::new(std::cell::Cell::new(false));
     let bright_dirty = Rc::new(std::cell::Cell::new(false));
 
@@ -144,30 +121,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("[brightness] {v:.0}");
     });
 
-    // «applied» — по on_release.
+    // Забираем поля слайдеров и вешаем on_release на Field, т.к. в дерево кладётся именно Field.
+    let mut volume_field = volume.into_field();
     let vol_applied = Rc::new(RefCell::new(String::from("volume applied: 50")));
     let va = Rc::clone(&vol_applied);
+    let vv_rel = Rc::clone(&vol_value);
     let va_dirty = Rc::new(std::cell::Cell::new(true));
     let va_d = Rc::clone(&va_dirty);
-    volume.set_on_release(move |v| {
+    volume_field.set_on_release(move |_f, _x, _y, _b| {
+        let v = vv_rel.get();
         *va.borrow_mut() = format!("volume applied: {v:.0}");
         va_d.set(true);
         eprintln!("[volume applied] {v:.0}");
     });
 
+    let mut brightness_field = brightness.into_field();
     let bright_applied = Rc::new(RefCell::new(String::from("brightness applied: 50")));
     let ba = Rc::clone(&bright_applied);
+    let bv_rel = Rc::clone(&bright_value);
     let ba_dirty = Rc::new(std::cell::Cell::new(true));
     let ba_d = Rc::clone(&ba_dirty);
-    brightness.set_on_release(move |v| {
+    brightness_field.set_on_release(move |_f, _x, _y, _b| {
+        let v = bv_rel.get();
         *ba.borrow_mut() = format!("brightness applied: {v:.0}");
         ba_d.set(true);
         eprintln!("[brightness applied] {v:.0}");
     });
 
-    // Забираем поля слайдеров и кладём в дерево.
-    let volume_field = volume.into_field();
-    let brightness_field = brightness.into_field();
     main.add_child(volume_field);
     main.add_child(brightness_field);
 
@@ -194,9 +174,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     hint.set_text_anchor(TextAnchor::TopLeft { padding: 0 });
     main.add_child(hint);
 
-    main.show()?;
-    main.invalidate(Invalidate::Recursive);
-
     let font = Font::load("/usr/share/fonts/corefonts/verdana.ttf")?;
     let theme = Theme {
         bg: Color::BLACK,
@@ -210,6 +187,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut last_mouse = (0i32, 0i32);
 
     main.layout(Rect::new(0, 0, main.w, main.h));
+    main.render(&theme);
+    main.clear_dirty();
+    main.show()?;
 
     loop {
         let mut fds = [nix::poll::PollFd::new(
@@ -242,7 +222,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let (ax, ay) = (e.root_x as i32, e.root_y as i32);
                     last_mouse = (ax, ay);
                     if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
+                        let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                         let is_drag = main.handle_press(lx, ly, e.detail);
                         if !is_drag && main.handle_click(lx, ly, e.detail) {
                             main.invalidate(Invalidate::SelfOnly);
@@ -257,7 +237,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if main.handle_motion(dx, dy, ax, ay) {
                         main.invalidate(Invalidate::SelfOnly);
                     } else if Some(e.event) == main_id {
-                        let (lx, ly) = (ax - main.x, ay - main.y);
+                        let (lx, ly) = (e.event_x as i32, e.event_y as i32);
                         if main.handle_hover(lx, ly) {
                             main.invalidate(Invalidate::SelfOnly);
                         }
@@ -266,6 +246,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 x11rb::protocol::Event::ButtonRelease(e) => {
                     let (ax, ay) = (e.root_x as i32, e.root_y as i32);
                     main.handle_release(e.detail, ax, ay, Some(&theme));
+                    main.invalidate(Invalidate::SelfOnly);
                 }
                 _ => {}
             }
@@ -281,7 +262,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if bright_dirty.get() {
             bright_dirty.set(false);
-            if let Some(lbl) = main.child_mut(2) {
+            if let Some(lbl) = main.child_mut(bright_label_idx) {
                 lbl.set_text(format!("Brightness: {:.0}", bright_value.get()));
             }
             main.invalidate(Invalidate::SelfOnly);
