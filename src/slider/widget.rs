@@ -52,7 +52,7 @@ pub struct Slider {
     step: f64,
     value: Rc<Cell<f64>>,
     on_change: Rc<RefCell<Option<Box<dyn FnMut(f64)>>>>,
-    on_release: Option<Box<dyn FnMut(f64)>>,
+    on_release: Rc<RefCell<Option<Box<dyn FnMut(f64)>>>>,
 }
 
 impl Slider {
@@ -78,6 +78,8 @@ impl Slider {
         let pressed = Rc::new(Cell::new(false));
 
         let on_change_cell: Rc<RefCell<Option<Box<dyn FnMut(f64)>>>> =
+            Rc::new(RefCell::new(None));
+        let on_release_cell: Rc<RefCell<Option<Box<dyn FnMut(f64)>>>> =
             Rc::new(RefCell::new(None));
 
         // --- on_draw: дорожка + заполнение + ползунок ---
@@ -176,7 +178,7 @@ impl Slider {
         let click_cb = Rc::clone(&on_change_cell);
         let click_step = step;
         field.set_on_click(move |f, x, y, _button| {
-            click_pressed.set(false);
+            click_pressed.set(true);
             let v = position_to_value(f, x, y, orient, st, min, max);
             let snapped = snap_to_step(v, min, max, click_step);
             if (click_value.get() - snapped).abs() > f64::EPSILON {
@@ -188,7 +190,7 @@ impl Slider {
             }
         });
 
-        // --- Единый on_hover: подсветка ползунка + drag при зажатой кнопке ---
+        // --- on_hover: подсветка + drag при зажатой кнопке (не рвётся при выходе за край по высоте) ---
         let drag_value = Rc::clone(&value_cell);
         let hover_cell = Rc::clone(&hover);
         let drag_pressed = Rc::clone(&pressed);
@@ -202,7 +204,7 @@ impl Slider {
                 changed = true;
             }
 
-            let is_down = f.is_pressed() && f.hovered;
+            let is_down = f.is_pressed();
             if drag_pressed.get() != is_down {
                 drag_pressed.set(is_down);
                 changed = true;
@@ -224,6 +226,18 @@ impl Slider {
             changed
         });
 
+        // --- on_release: сброс pressed и вызов пользовательского колбэка ---
+        let rel_value = Rc::clone(&value_cell);
+        let rel_pressed = Rc::clone(&pressed);
+        let rel_cb = Rc::clone(&on_release_cell);
+        field.set_on_release(move |f, _x, _y, _button| {
+            rel_pressed.set(false);
+            f.invalidate(Invalidate::SelfOnly);
+            if let Some(cb) = rel_cb.borrow_mut().as_mut() {
+                cb(rel_value.get());
+            }
+        });
+
         Self {
             field,
             orientation,
@@ -232,7 +246,7 @@ impl Slider {
             step,
             value: value_cell,
             on_change: on_change_cell,
-            on_release: None,
+            on_release: on_release_cell,
         }
     }
 
@@ -275,7 +289,7 @@ impl Slider {
     where
         F: FnMut(f64) + 'static,
     {
-        self.on_release = Some(Box::new(f));
+        *self.on_release.borrow_mut() = Some(Box::new(f));
         self
     }
 
@@ -290,15 +304,7 @@ impl Slider {
         cursor_y: i32,
         theme: Option<&Theme>,
     ) -> bool {
-        let was_pressed = self.field.is_pressed();
-        let handled = self.field.handle_release(button, cursor_x, cursor_y, theme);
-        if was_pressed {
-            if let Some(cb) = self.on_release.as_mut() {
-                cb(self.value.get());
-            }
-            self.field.invalidate(Invalidate::SelfOnly);
-        }
-        handled
+        self.field.handle_release(button, cursor_x, cursor_y, theme)
     }
 }
 

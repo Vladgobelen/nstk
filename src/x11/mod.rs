@@ -1,4 +1,4 @@
-//! Низкоуровневый X11: соединение, атомы, окна, put_image, grab.
+//! Низкоуровневый X11: соединение, атомы, окна, put_image, grab, RandR gamma.
 
 pub mod atom;
 pub mod connection;
@@ -9,6 +9,7 @@ use std::cell::RefCell;
 use std::os::fd::AsRawFd;
 
 use x11rb::connection::Connection;
+use x11rb::protocol::randr::ConnectionExt as _;
 use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 
@@ -19,6 +20,36 @@ pub struct X11Backend {
     pub(crate) screen_num: usize,
     pub root: Window,
     pub atoms: Atoms,
+}
+
+fn kelvin_to_rgb_scales(kelvin: u32) -> (f64, f64, f64) {
+    let temp = (kelvin.clamp(2500, 6500) as f64) / 100.0;
+
+    let r = if temp <= 66.0 {
+        255.0
+    } else {
+        329.698727446 * (temp - 60.0).powf(-0.1332047592)
+    };
+
+    let g = if temp <= 66.0 {
+        99.4708025861 * temp.ln() - 161.1195681661
+    } else {
+        288.1221695283 * (temp - 60.0).powf(-0.0755148492)
+    };
+
+    let b = if temp >= 66.0 {
+        255.0
+    } else if temp <= 19.0 {
+        0.0
+    } else {
+        138.5177312231 * (temp - 10.0).ln() - 305.0447927307
+    };
+
+    (
+        (r / 255.0).clamp(0.20, 1.0),
+        (g / 255.0).clamp(0.20, 1.0),
+        (b / 255.0).clamp(0.15, 1.0),
+    )
 }
 
 impl X11Backend {
@@ -76,5 +107,40 @@ impl X11Backend {
         let conn = self.conn.borrow();
         let geo = conn.get_geometry(win)?.reply()?;
         Ok((geo.x as i32, geo.y as i32))
+    }
+
+    /// Установить цветовую температуру экрана (в Кельвинах, 2500..6500) через RandR CRTC Gamma LUT.
+    /// `None` — сбросить в стандартные 6500 K (1.0 : 1.0 : 1.0).
+    pub fn set_color_temp(&self, kelvin: Option<u32>) -> Result<(), Box<dyn std::error::Error>> {
+        let conn = self.conn.borrow();
+        let (sr, sg, sb) = match kelvin {
+            Some(k) => kelvin_to_rgb_scales(k),
+            None => (1.0, 1.0, 1.0),
+        };
+
+        let res = conn.randr_get_screen_resources_current(self.root)?.reply()?;
+        for &crtc in &res.crtcs {
+            let Ok(gamma_size) = conn.randr_get_crtc_gamma_size(crtc)?.reply() else {
+                continue;
+            };
+            let n = gamma_size.size as usize;
+            if n == 0 {
+                continue;
+            }
+            let mut red = Vec::with_capacity(n);
+            let mut green = Vec::with_capacity(n);
+            let mut blue = Vec::with_capacity(n);
+            let denom = (n - 1).max(1) as f64;
+
+            for i in 0..n {
+                let norm = i as f64 / denom;
+                red.push((norm * sr * 65535.0).round().clamp(0.0, 65535.0) as u16);
+                green.push((norm * sg * 65535.0).round().clamp(0.0, 65535.0) as u16);
+                blue.push((norm * sb * 65535.0).round().clamp(0.0, 65535.0) as u16);
+            }
+            let _ = conn.randr_set_crtc_gamma(crtc, &red, &green, &blue);
+        }
+        conn.flush()?;
+        Ok(())
     }
 }
