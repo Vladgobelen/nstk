@@ -1,7 +1,8 @@
-//! Низкоуровневый X11: соединение, атомы, окна, put_image, grab, RandR gamma.
+//! Низкоуровневый X11: соединение, атомы, окна, курсоры, grab, RandR gamma.
 
 pub mod atom;
 pub mod connection;
+pub mod cursors;
 pub mod keyboard;
 pub mod window;
 
@@ -14,12 +15,14 @@ use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 
 use atom::Atoms;
+pub use cursors::Cursors;
 
 pub struct X11Backend {
     pub conn: RefCell<RustConnection>,
     pub(crate) screen_num: usize,
     pub root: Window,
     pub atoms: Atoms,
+    pub cursors: Cursors,
 }
 
 fn kelvin_to_rgb_scales(kelvin: u32) -> (f64, f64, f64) {
@@ -57,11 +60,13 @@ impl X11Backend {
         let (conn, screen_num) = connection::connect()?;
         let root = conn.setup().roots[screen_num].root;
         let atoms = Atoms::intern(&conn)?;
+        let cursors = Cursors::load(&conn)?;
         Ok(Self {
             conn: RefCell::new(conn),
             screen_num,
             root,
             atoms,
+            cursors,
         })
     }
 
@@ -79,8 +84,28 @@ impl X11Backend {
         Ok(self.conn.borrow_mut().poll_for_event()?)
     }
 
-    pub fn grab_pointer(&self, win: Window) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn set_window_cursor(&self, win: Window, cursor_name: &str) {
         let conn = self.conn.borrow();
+        let c = self.cursors.by_name(cursor_name);
+        self.cursors.apply(&conn, win, c);
+        let _ = conn.flush();
+    }
+
+    pub fn grab_pointer(&self, win: Window) -> Result<(), Box<dyn std::error::Error>> {
+        self.grab_pointer_with_cursor(win, "")
+    }
+
+    pub fn grab_pointer_with_cursor(
+        &self,
+        win: Window,
+        cursor_name: &str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let conn = self.conn.borrow();
+        let cursor = if cursor_name.is_empty() {
+            x11rb::NONE
+        } else {
+            self.cursors.by_name(cursor_name)
+        };
         let _ = conn.grab_pointer(
             true,
             win,
@@ -88,7 +113,7 @@ impl X11Backend {
             GrabMode::ASYNC,
             GrabMode::ASYNC,
             x11rb::NONE,
-            x11rb::NONE,
+            cursor,
             x11rb::CURRENT_TIME,
         );
         conn.flush()?;
@@ -98,6 +123,26 @@ impl X11Backend {
     pub fn ungrab_pointer(&self) -> Result<(), Box<dyn std::error::Error>> {
         let conn = self.conn.borrow();
         let _ = conn.ungrab_pointer(x11rb::CURRENT_TIME);
+        conn.flush()?;
+        Ok(())
+    }
+
+    pub fn grab_keyboard(&self, win: Window) -> Result<(), Box<dyn std::error::Error>> {
+        let conn = self.conn.borrow();
+        let _ = conn.grab_keyboard(
+            false,
+            win,
+            x11rb::CURRENT_TIME,
+            GrabMode::ASYNC,
+            GrabMode::ASYNC,
+        );
+        conn.flush()?;
+        Ok(())
+    }
+
+    pub fn ungrab_keyboard(&self) -> Result<(), Box<dyn std::error::Error>> {
+        let conn = self.conn.borrow();
+        let _ = conn.ungrab_keyboard(x11rb::CURRENT_TIME);
         conn.flush()?;
         Ok(())
     }

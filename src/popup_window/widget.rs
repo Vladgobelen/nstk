@@ -40,6 +40,7 @@ pub struct PopupWindow {
     pub field: Field,
     x11: Rc<X11Backend>,
     open: bool,
+    grab_keyboard: bool,
     close_on_item_click: bool,
 }
 
@@ -91,6 +92,7 @@ impl PopupWindow {
             field,
             x11,
             open: false,
+            grab_keyboard: false,
             close_on_item_click: false,
         })
     }
@@ -125,6 +127,10 @@ impl PopupWindow {
         Ok(win)
     }
 
+    pub fn set_grab_keyboard(&mut self, grab: bool) {
+        self.grab_keyboard = grab;
+    }
+
     pub fn set_close_on_item_click(&mut self, close: bool) {
         self.close_on_item_click = close;
     }
@@ -138,6 +144,11 @@ impl PopupWindow {
         self.field.layout(Rect::new(0, 0, self.field.w, self.field.h));
         self.field.invalidate(Invalidate::Recursive);
         self.field.show()?;
+        if self.grab_keyboard {
+            if let Some(wid) = self.field.window_id() {
+                let _ = self.x11.grab_keyboard(wid);
+            }
+        }
         self.open = true;
         Ok(())
     }
@@ -147,6 +158,9 @@ impl PopupWindow {
             return;
         }
         self.open = false;
+        if self.grab_keyboard {
+            let _ = self.x11.ungrab_keyboard();
+        }
         self.field.grab_pointer = false;
         let _ = self.field.hide();
         let _ = self.x11.ungrab_pointer();
@@ -225,6 +239,11 @@ impl PopupWindow {
                 }
                 let (ax, ay) = (e.root_x as i32, e.root_y as i32);
                 self.field.handle_release(e.detail, ax, ay, Some(theme));
+                if self.field.grab_pointer {
+                    if let Some(id) = pid {
+                        let _ = self.x11.grab_pointer(id);
+                    }
+                }
                 self.render_if_dirty(theme);
                 Some(e.event) == pid
             }
