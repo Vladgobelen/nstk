@@ -33,9 +33,7 @@ impl Field {
                     strip[dst_off..dst_off + rw as usize]
                         .copy_from_slice(&ws.buf.data[src_off..src_off + rw as usize]);
                 }
-                let bytes: &[u8] = unsafe {
-                    std::slice::from_raw_parts(strip.as_ptr() as *const u8, strip.len() * 4)
-                };
+                let bytes: &[u8] = bytemuck::cast_slice(&strip);
                 let _ = conn.put_image(
                     ImageFormat::Z_PIXMAP,
                     ws.win.inner.id,

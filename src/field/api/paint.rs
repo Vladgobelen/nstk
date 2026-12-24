@@ -123,8 +123,7 @@ impl Field {
                     Some(old) => {
                         old.w != img.w
                             || old.h != img.h
-                            || old.pixels.len() != img.pixels.len()
-                            || old.pixels.as_ptr() != img.pixels.as_ptr()
+                            || old.pixels != img.pixels
                     }
                     None => true,
                 };

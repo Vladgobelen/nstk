@@ -1,6 +1,6 @@
 //! Базовый цикл событий `Field::run` и `Field::handle_event`.
 
-use std::os::fd::BorrowedFd;
+use std::os::fd::AsFd;
 use std::rc::Rc;
 
 use crate::field::{Field, Invalidate, Theme};
@@ -104,22 +104,23 @@ impl Field {
         x11: Rc<X11Backend>,
         theme: &Theme,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let fd = x11.as_raw_fd();
-
         self.layout(Rect::new(0, 0, self.w, self.h));
         self.render(theme);
         self.clear_dirty();
 
         loop {
-            let mut fds = [nix::poll::PollFd::new(
-                unsafe { BorrowedFd::borrow_raw(fd) },
-                nix::poll::PollFlags::POLLIN,
-            )];
+            {
+                let conn = x11.conn.borrow();
+                let mut fds = [nix::poll::PollFd::new(
+                    conn.stream().as_fd(),
+                    nix::poll::PollFlags::POLLIN,
+                )];
 
-            match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
-                Ok(_) => {}
-                Err(nix::errno::Errno::EINTR) => continue,
-                Err(e) => return Err(format!("poll failed: {e}").into()),
+                match nix::poll::poll(&mut fds, nix::poll::PollTimeout::NONE) {
+                    Ok(_) => {}
+                    Err(nix::errno::Errno::EINTR) => continue,
+                    Err(e) => return Err(format!("poll failed: {e}").into()),
+                }
             }
 
             while let Some(ev) = x11.poll_event()? {

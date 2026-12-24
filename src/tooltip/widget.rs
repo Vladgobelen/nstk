@@ -3,13 +3,14 @@
 use std::rc::Rc;
 
 use crate::color::Color;
+use crate::field::text;
 use crate::field::{apply_alpha, Field, Invalidate, TextAnchor, Theme};
 use crate::geometry::Rect;
 use crate::popup_window::PopupPlacement;
 use crate::x11::window::WindowType;
 use crate::x11::X11Backend;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct TooltipStyle {
     pub bg: Color,
     pub border: Color,
@@ -66,6 +67,18 @@ impl Tooltip {
 
         field.set_clamp_to_screen(true);
         field.set_bounds(Some(screen_rect));
+        Self::apply_style_to_field(&mut field, style);
+
+        Ok(Self {
+            field,
+            style,
+            text: String::new(),
+            anchor_rect: None,
+            visible: false,
+        })
+    }
+
+    fn apply_style_to_field(field: &mut Field, style: TooltipStyle) {
         field.set_on_draw(move |buf, area, _theme, alpha| {
             buf.fill_rounded_rect(area, style.radius, apply_alpha(style.bg, alpha));
             if style.border_width > 0 {
@@ -82,14 +95,14 @@ impl Tooltip {
         });
         field.set_text_size(style.font_size);
         field.set_text_color(style.text_color);
+        field.invalidate(Invalidate::Recursive);
+    }
 
-        Ok(Self {
-            field,
-            style,
-            text: String::new(),
-            anchor_rect: None,
-            visible: false,
-        })
+    pub fn set_style(&mut self, style: TooltipStyle) {
+        if self.style != style {
+            self.style = style;
+            Self::apply_style_to_field(&mut self.field, style);
+        }
     }
 
     pub fn text(&self) -> &str {
@@ -106,24 +119,26 @@ impl Tooltip {
 
     fn measure(&self, text: &str, theme: &Theme) -> (i32, i32) {
         let pad = self.style.padding;
-        let mut max_w = 0.0f32;
-        let mut line_count = 0i32;
+        let mut raw_max_w = 0.0f32;
         for line in text.split('\n') {
-            line_count += 1;
             let w = theme.font.text_width(line, self.style.font_size);
-            if w > max_w {
-                max_w = w;
+            if w > raw_max_w {
+                raw_max_w = w;
             }
         }
-        let line_h = theme.font.line_height(self.style.font_size).ceil() as i32;
-        let w = (max_w.ceil() as i32 + pad * 2)
+
+        let w = (raw_max_w.ceil() as i32 + pad * 2)
             .clamp(self.style.min_width, self.style.max_width);
-        let h = (line_count.max(1) * line_h + pad * 2).max(20);
+
+        let inner_w = (w - pad * 2).max(1);
+        let wrapped_lines = text::wrap(text, &theme.font, self.style.font_size, inner_w);
+        let line_count = (wrapped_lines.len() as i32).max(1);
+
+        let line_h = theme.font.line_height(self.style.font_size).ceil() as i32;
+        let h = (line_count * line_h + pad * 2).max(20);
         (w, h)
     }
 
-    /// Показать тултип, привязанный к прямоугольнику объекта `anchor` (в экранных координатах).
-    /// Пока `anchor` и `text` не меняются, повторные вызовы не делают ни одного X11-запроса.
     pub fn show_near(
         &mut self,
         anchor: Rect,
@@ -138,7 +153,7 @@ impl Tooltip {
             return Ok(());
         }
 
-        if self.visible && self.anchor_rect == Some(anchor) && self.text == text {
+        if self.visible && self.anchor_rect == Some(anchor) && self.text == text && !self.field.is_dirty() {
             return Ok(());
         }
 
@@ -154,7 +169,6 @@ impl Tooltip {
         self.show_at(raw_x, raw_y, text, theme)
     }
 
-    /// Показать (или переместить/обновить) тултип с текстом `text` около точки `(x, y)`.
     pub fn show_at(
         &mut self,
         x: i32,
@@ -182,7 +196,7 @@ impl Tooltip {
         let geom_changed =
             self.field.x != cx || self.field.y != cy || self.field.w != w || self.field.h != h;
 
-        if self.visible && !text_changed && !geom_changed {
+        if self.visible && !text_changed && !geom_changed && !self.field.is_dirty() {
             return Ok(());
         }
 
@@ -197,7 +211,7 @@ impl Tooltip {
             self.field.apply_geometry()?;
         }
 
-        if text_changed || geom_changed || !self.visible {
+        if text_changed || geom_changed || !self.visible || self.field.is_dirty() {
             self.field.layout(Rect::new(0, 0, w, h));
             self.field.invalidate(Invalidate::Recursive);
             self.field.render(theme);

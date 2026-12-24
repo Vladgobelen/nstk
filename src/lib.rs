@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod buffer;
 pub mod button;
 pub mod color;
@@ -9,7 +11,6 @@ pub mod popup_menu;
 pub mod popup_window;
 pub mod slider;
 pub mod text_input;
-pub mod timer;
 pub mod tooltip;
 pub mod x11;
 
@@ -27,6 +28,5 @@ pub use popup_menu::{MenuActionKind, PopupMenu, PopupMenuItem, PopupStyle};
 pub use popup_window::{PopupPlacement, PopupWindow, PopupWindowStyle};
 pub use slider::{Orientation, Slider, SliderStyle};
 pub use text_input::{TextInput, TextInputStyle};
-pub use timer::Timer;
 pub use tooltip::{Tooltip, TooltipStyle};
 pub use x11::X11Backend;

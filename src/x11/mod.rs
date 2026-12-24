@@ -15,7 +15,7 @@ use x11rb::rust_connection::RustConnection;
 use atom::Atoms;
 
 pub struct X11Backend {
-    pub(crate) conn: RefCell<RustConnection>,
+    pub conn: RefCell<RustConnection>,
     pub(crate) screen_num: usize,
     pub root: Window,
     pub atoms: Atoms,
@@ -51,7 +51,7 @@ impl X11Backend {
     pub fn grab_pointer(&self, win: Window) -> Result<(), Box<dyn std::error::Error>> {
         let conn = self.conn.borrow();
         let _ = conn.grab_pointer(
-            false,
+            true,
             win,
             EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION,
             GrabMode::ASYNC,

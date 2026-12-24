@@ -154,9 +154,7 @@ pub fn set_title(
 pub fn put_image(
     conn: &RustConnection, win: &X11Window, width: u32, height: u32, data: &[u32],
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let bytes: &[u8] = unsafe {
-        std::slice::from_raw_parts(data.as_ptr() as *const u8, data.len() * 4)
-    };
+    let bytes: &[u8] = bytemuck::cast_slice(data);
     conn.put_image(
         ImageFormat::Z_PIXMAP, win.id, win.gc, width as u16, height as u16,
         0, 0, 0, win.depth, bytes,

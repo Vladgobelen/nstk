@@ -44,7 +44,9 @@ pub(crate) fn paint_self(
 
     if let Some(img) = image {
         if !img.is_empty() {
-            buf.draw_argb_pixels(local.x, local.y, img.w, img.h, &img.pixels);
+            let ix = local.x + (local.w - img.w) / 2;
+            let iy = local.y + (local.h - img.h) / 2;
+            buf.draw_argb_pixels(ix, iy, img.w, img.h, &img.pixels);
         }
     }
 

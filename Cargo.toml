@@ -9,3 +9,4 @@ nix = { version = "0.31.3", features = ["poll"] }
 png = "0.18.1"
 ttf-parser = "0.25.1"
 freetype-rs = { version = "0.38.0", features = ["bundled"] }
+bytemuck = "1"
