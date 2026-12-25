@@ -81,6 +81,7 @@ pub fn sync_popup_from_table(t: &Table, popup: &mut Field, state: Option<&Table>
     };
     let mut ctx = BuildContext {
         state: state.cloned(),
+        update_existing: true,
         ..Default::default()
     };
     apply_children(children_t, popup, &mut ctx);

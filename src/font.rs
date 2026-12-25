@@ -1,10 +1,12 @@
-//! Шрифт: FreeType с поддержкой цепочки fallback-шрифтов.
+//! Шрифт: FreeType с поддержкой цепочки fallback-шрифтов и ограниченным кэшем глифов.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use freetype::face::LoadFlag;
 use freetype::Library;
+
+const MAX_GLYPH_CACHE: usize = 2048;
 
 struct FontFace {
     face: Mutex<freetype::Face>,
@@ -84,7 +86,11 @@ impl FontFace {
             }
         };
 
-        self.cache.lock().unwrap().insert(key, (metrics, coverage.clone()));
+        let mut cache = self.cache.lock().unwrap();
+        if cache.len() >= MAX_GLYPH_CACHE {
+            cache.clear();
+        }
+        cache.insert(key, (metrics, coverage.clone()));
         (metrics, coverage)
     }
 

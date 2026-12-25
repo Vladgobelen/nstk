@@ -19,6 +19,7 @@ pub struct BuildContext {
     pub parent_size: Option<(i32, i32)>,
     pub state: Option<Table>,
     pub use_anchor: bool,
+    pub update_existing: bool,
     pub cursor_zones: Vec<(Rect, String)>,
 }
 
@@ -47,7 +48,10 @@ fn apply_border_radius(t: &Table, field: &mut Field) {
 
 pub fn build_field(t: &Table, ctx: &mut BuildContext) -> Field {
     let mut f = Field::new(0, 0, 1, 1);
+    let prev_update = ctx.update_existing;
+    ctx.update_existing = false;
     apply_table_to_field(t, &mut f, ctx);
+    ctx.update_existing = prev_update;
     f
 }
 
@@ -182,32 +186,40 @@ pub fn apply_table_to_field(t: &Table, field: &mut Field, ctx: &mut BuildContext
         field.set_position(x, y);
     }
 
-    let on_press = t.get::<Function>("on_press").ok();
-    let on_click = t.get::<Function>("on_click").ok();
-    let on_right_click = t.get::<Function>("on_right_click").ok();
+    let has_existing_click = field
+        .callbacks
+        .as_ref()
+        .map(|c| c.on_click.is_some())
+        .unwrap_or(false);
 
-    if on_press.is_some() || on_click.is_some() || on_right_click.is_some() {
-        let left_fn = on_press.or(on_click).map(|f| Rc::new(RefCell::new(f)));
-        let right_fn = on_right_click.map(|f| Rc::new(RefCell::new(f)));
-        let state_opt = ctx.state.clone();
+    if !ctx.update_existing || !has_existing_click {
+        let on_press = t.get::<Function>("on_press").ok();
+        let on_click = t.get::<Function>("on_click").ok();
+        let on_right_click = t.get::<Function>("on_right_click").ok();
 
-        field.set_on_click(move |_f, lx, ly, button| {
-            let target = if button == 3 {
-                right_fn.as_ref()
-            } else {
-                left_fn.as_ref()
-            };
-            if let Some(cb) = target {
-                let res = if let Some(ref st) = state_opt {
-                    cb.borrow().call::<()>((st, lx, ly, button))
+        if on_press.is_some() || on_click.is_some() || on_right_click.is_some() {
+            let left_fn = on_press.or(on_click).map(|f| Rc::new(RefCell::new(f)));
+            let right_fn = on_right_click.map(|f| Rc::new(RefCell::new(f)));
+            let state_opt = ctx.state.clone();
+
+            field.set_on_click(move |_f, lx, ly, button| {
+                let target = if button == 3 {
+                    right_fn.as_ref()
                 } else {
-                    cb.borrow().call::<()>((lx, ly, button))
+                    left_fn.as_ref()
                 };
-                if let Err(e) = res {
-                    eprintln!("[nstk][lua] on_click error: {e}");
+                if let Some(cb) = target {
+                    let res = if let Some(ref st) = state_opt {
+                        cb.borrow().call::<()>((st, lx, ly, button))
+                    } else {
+                        cb.borrow().call::<()>((lx, ly, button))
+                    };
+                    if let Err(e) = res {
+                        eprintln!("[nstk][lua] on_click error: {e}");
+                    }
                 }
-            }
-        });
+            });
+        }
     }
 
     if let Ok(children_t) = t.get::<Table>("children") {
