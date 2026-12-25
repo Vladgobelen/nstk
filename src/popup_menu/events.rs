@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use crate::field::{Invalidate, Theme};
 use crate::geometry::Rect;
+use crate::x11::keyboard::{decode_key_event, KeyEvent};
 
 use super::PopupMenu;
 
@@ -76,6 +77,13 @@ impl PopupMenu {
     }
 
     pub fn handle_event(&mut self, ev: &x11rb::protocol::Event, theme: &Theme) -> bool {
+        if let x11rb::protocol::Event::KeyPress(e) = ev {
+            if decode_key_event(e) == KeyEvent::Escape {
+                self.close();
+                return true;
+            }
+        }
+
         if let x11rb::protocol::Event::ButtonPress(e) = ev {
             if !self.contains(e.root_x as i32, e.root_y as i32) {
                 self.close();

@@ -22,6 +22,21 @@ pub enum LuaPopup {
     Window(PopupWindow),
 }
 
+fn read_window_radius(t: &Table, default: (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
+    if let Ok(rt) = t.get::<Table>("window_radius") {
+        let tl: i32 = rt.get("tl").unwrap_or(0);
+        let tr: i32 = rt.get("tr").unwrap_or(0);
+        let br: i32 = rt.get("br").unwrap_or(0);
+        let bl: i32 = rt.get("bl").unwrap_or(0);
+        (tl.max(0), tr.max(0), br.max(0), bl.max(0))
+    } else if let Ok(r) = t.get::<i32>("window_radius") {
+        let r = r.max(0);
+        (r, r, r, r)
+    } else {
+        default
+    }
+}
+
 pub fn build_popup_window(
     x11: Rc<X11Backend>,
     t: &Table,
@@ -123,7 +138,7 @@ where
                 bg: menu_style.bg,
                 border: menu_style.border,
                 border_width: menu_style.border_width,
-                radius: (6, 6, 6, 6),
+                radius: read_window_radius(t, (6, 6, 6, 6)),
             };
             let win = build_popup_window(x11, t, root_x, root_y, win_style, state)?;
             Ok(LuaPopup::Window(win))

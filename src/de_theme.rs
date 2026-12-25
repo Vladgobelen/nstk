@@ -1,6 +1,6 @@
 //! Единое чтение палитры темы NSDE (`~/.config/nsde/theme.json` и `~/.config/kdeglobals`) и общие пути.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone)]
 pub struct DeTheme {
@@ -52,9 +52,25 @@ impl DeTheme {
     }
 
     pub fn from_kdeglobals() -> Option<Self> {
-        let home = std::env::var_os("HOME").map(PathBuf::from)?;
-        let content = std::fs::read_to_string(home.join(".config/kdeglobals")).ok()?;
+        let mut candidates = Vec::new();
+        if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
+            if !xdg.is_empty() {
+                candidates.push(PathBuf::from(xdg).join("kdeglobals"));
+            }
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            candidates.push(PathBuf::from(home).join(".config/kdeglobals"));
+        }
+        candidates.push(PathBuf::from("/etc/xdg/kdeglobals"));
 
+        let content = candidates
+            .iter()
+            .find_map(|p| std::fs::read_to_string(p).ok())?;
+
+        Some(Self::parse_kdeglobals_str(&content))
+    }
+
+    fn parse_kdeglobals_str(content: &str) -> Self {
         let mut section = String::new();
         let mut icon_theme: Option<String> = None;
         let mut win_bg: Option<u32> = None;
@@ -96,16 +112,29 @@ impl DeTheme {
         let base = Self::default_nsde();
         let panel_bg = win_bg.unwrap_or(base.panel_bg);
         let panel_fg = win_fg.unwrap_or(base.panel_fg);
-        let button_bg = btn_bg.unwrap_or_else(|| shift_brightness(panel_bg, 14));
+        let is_light = !is_dark_color(panel_bg);
+        let button_bg = btn_bg.unwrap_or_else(|| {
+            if is_light {
+                shift_brightness(panel_bg, -14)
+            } else {
+                shift_brightness(panel_bg, 14)
+            }
+        });
         let accent = sel_bg.unwrap_or(base.accent);
-        let popup_bg = view_bg.unwrap_or_else(|| shift_brightness(panel_bg, 8));
+        let popup_bg = view_bg.unwrap_or_else(|| {
+            if is_light {
+                shift_brightness(panel_bg, 8)
+            } else {
+                shift_brightness(panel_bg, 8)
+            }
+        });
         let button_hover = blend_colors(button_bg, accent, 0.35);
         let button_pressed = blend_colors(button_bg, accent, 0.55);
         let border = blend_colors(panel_bg, panel_fg, 0.25);
         let titlebar_active = wm_active.unwrap_or_else(|| blend_colors(panel_bg, accent, 0.28));
         let titlebar_inactive = wm_inactive.unwrap_or(panel_bg);
 
-        Some(Self {
+        Self {
             use_kde: true,
             icon_theme,
             panel_bg,
@@ -118,7 +147,7 @@ impl DeTheme {
             popup_bg,
             titlebar_active,
             titlebar_inactive,
-        })
+        }
     }
 }
 
@@ -151,7 +180,8 @@ pub fn icons_cache_dir() -> PathBuf {
 }
 
 pub fn read_use_kde_flag() -> bool {
-    let Ok(content) = std::fs::read_to_string(settings_path()) else {
+    let path: PathBuf = settings_path();
+    let Ok(content) = std::fs::read_to_string(Path::new(&path)) else {
         return false;
     };
     for line in content.lines() {
@@ -166,6 +196,13 @@ pub fn read_use_kde_flag() -> bool {
         }
     }
     false
+}
+
+fn is_dark_color(argb: u32) -> bool {
+    let r = ((argb >> 16) & 0xFF) as f32;
+    let g = ((argb >> 8) & 0xFF) as f32;
+    let b = (argb & 0xFF) as f32;
+    (0.2126 * r + 0.7152 * g + 0.0722 * b) < 128.0
 }
 
 fn parse_rgb_triplet(s: &str) -> Option<u32> {
