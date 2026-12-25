@@ -1,4 +1,4 @@
-//! Единое чтение палитры темы NSDE (`~/.config/nsde/theme.json` и `~/.config/kdeglobals`).
+//! Единое чтение палитры темы NSDE (`~/.config/nsde/theme.json` и `~/.config/kdeglobals`) и общие пути.
 
 use std::path::PathBuf;
 
@@ -122,16 +122,32 @@ impl DeTheme {
     }
 }
 
-pub fn settings_path() -> PathBuf {
+pub fn config_dir() -> PathBuf {
     if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
         if !xdg.is_empty() {
-            return PathBuf::from(xdg).join("nsde/theme.json");
+            return PathBuf::from(xdg).join("nsde");
         }
     }
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/tmp"));
-    home.join(".config/nsde/theme.json")
+    home.join(".config/nsde")
+}
+
+pub fn settings_path() -> PathBuf {
+    config_dir().join("theme.json")
+}
+
+pub fn icons_cache_dir() -> PathBuf {
+    if let Some(xdg) = std::env::var_os("XDG_CACHE_HOME") {
+        if !xdg.is_empty() {
+            return PathBuf::from(xdg).join("nsbridge/icons");
+        }
+    }
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/tmp"));
+    home.join(".cache/nsbridge/icons")
 }
 
 pub fn read_use_kde_flag() -> bool {

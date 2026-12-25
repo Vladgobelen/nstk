@@ -1,7 +1,8 @@
-//! Общие UI-хелперы для Lua: расчёт позиции попапа рядом с виджетом и радиусов от края экрана.
+//! Общие UI-хелперы для Lua: позиция попапа рядом с виджетом, радиусы и общие пути NSDE.
 
 use mlua::{Lua, Table};
 
+use crate::de_theme::{config_dir, icons_cache_dir};
 use crate::geometry::edge_corner_radii;
 
 pub fn install(lua: &Lua, globals: &Table) -> mlua::Result<()> {
@@ -43,6 +44,14 @@ pub fn install(lua: &Lua, globals: &Table) -> mlua::Result<()> {
         Ok(t)
     })?;
     globals.set("edge_radii", radii_fn)?;
+
+    let paths_t = lua.create_table()?;
+    paths_t.set("config_dir", config_dir().to_string_lossy().as_ref())?;
+    paths_t.set(
+        "icons_cache_dir",
+        icons_cache_dir().to_string_lossy().as_ref(),
+    )?;
+    globals.set("nsde_paths", paths_t)?;
 
     Ok(())
 }

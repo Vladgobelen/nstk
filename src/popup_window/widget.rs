@@ -42,6 +42,7 @@ pub struct PopupWindow {
     pub(super) open: bool,
     pub(super) grab_keyboard: bool,
     pub(super) close_on_item_click: bool,
+    pub(super) close_on_outside_click: bool,
     pub(super) capture_combo: Rc<Cell<bool>>,
     pub(super) on_combo_captured: Option<Box<dyn FnMut(&mut Field, Option<String>)>>,
     pub(super) on_after_input: Option<Box<dyn FnMut(&mut Field)>>,
@@ -87,6 +88,7 @@ impl PopupWindow {
             open: false,
             grab_keyboard: false,
             close_on_item_click: false,
+            close_on_outside_click: true,
             capture_combo: Rc::new(Cell::new(false)),
             on_combo_captured: None,
             on_after_input: None,
@@ -146,8 +148,20 @@ impl PopupWindow {
         self.grab_keyboard = grab;
     }
 
+    pub fn grabs_keyboard(&self) -> bool {
+        self.grab_keyboard
+    }
+
     pub fn set_close_on_item_click(&mut self, close: bool) {
         self.close_on_item_click = close;
+    }
+
+    pub fn set_close_on_outside_click(&mut self, close: bool) {
+        self.close_on_outside_click = close;
+    }
+
+    pub fn closes_on_outside_click(&self) -> bool {
+        self.close_on_outside_click
     }
 
     pub fn capture_flag(&self) -> Rc<Cell<bool>> {
@@ -203,9 +217,12 @@ impl PopupWindow {
         if self.grab_keyboard {
             let _ = self.x11.ungrab_keyboard();
         }
+        let had_ptr_grab = self.field.grab_pointer;
         self.field.grab_pointer = false;
         let _ = self.field.hide();
-        let _ = self.x11.ungrab_pointer();
+        if had_ptr_grab {
+            let _ = self.x11.ungrab_pointer();
+        }
     }
 
     pub fn is_open(&self) -> bool {

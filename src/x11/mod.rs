@@ -1,4 +1,4 @@
-//! Низкоуровневый X11: соединение, атомы, окна, курсоры, grab, хоткеи, RandR gamma.
+//! Низкоуровневый X11: соединение, атомы, свойства, окна, курсоры, grab, хоткеи, RandR gamma.
 
 pub mod atom;
 pub mod connection;
@@ -6,6 +6,7 @@ pub mod cursors;
 pub mod hotkeys;
 pub mod keyboard;
 pub mod keysym;
+pub mod props;
 pub mod window;
 
 use std::cell::RefCell;
@@ -62,6 +63,13 @@ fn kelvin_to_rgb_scales(kelvin: u32) -> (f64, f64, f64) {
 impl X11Backend {
     pub fn new() -> Result<Self, Box<dyn std::error::Error>> {
         let (conn, screen_num) = connection::connect()?;
+        Self::from_connection(conn, screen_num)
+    }
+
+    pub fn from_connection(
+        conn: RustConnection,
+        screen_num: usize,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
         let root = conn.setup().roots[screen_num].root;
         let atoms = Atoms::intern(&conn)?;
         let cursors = Cursors::load(&conn)?;

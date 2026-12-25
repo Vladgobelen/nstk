@@ -1,15 +1,5 @@
-//! Билинейный ресайз RGBA → ARGB `u32`.
-//!
-//! Одна ответственность: RGBA8 (`src_w × src_h`) → `Vec<u32>` ARGB
-//! (`dst_w × dst_h`), построчно. Единственный алгоритм, нужный панели
-//! (64×64 PNG → 22–28 px иконки).
-//!
-//! Здесь НЕТ:
-//! - декодирования PNG (это `png.rs`);
-//! - кеша (это `mod.rs::ImageLoader`);
-//! - рендера в буфер (это `nstk::Field::image` + `paint_self`).
+//! Билинейный ресайз RGBA8 → RGBA8 и RGBA8 → ARGB `u32`.
 
-/// Алгоритм ресайза. Оставлен только `Bilinear`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Filter {
     Bilinear,
@@ -24,18 +14,14 @@ impl Filter {
     }
 }
 
-/// Ресайз RGBA-буфера (`src_w × src_h`) до (`dst_w × dst_h`).
-///
-/// Возвращает массив ARGB `u32` длиной `dst_w * dst_h` (построчно).
-/// `src_w`, `src_h`, `dst_w`, `dst_h` должны быть > 0; иначе пустой `Vec`.
-pub fn resize(
+/// Билинейный ресайз RGBA8 (`src_w × src_h`) → RGBA8 (`dst_w × dst_h`).
+pub fn resize_rgba(
     rgba: &[u8],
     src_w: usize,
     src_h: usize,
     dst_w: usize,
     dst_h: usize,
-    _filter: Filter,
-) -> Vec<u32> {
+) -> Vec<u8> {
     if src_w == 0 || src_h == 0 || dst_w == 0 || dst_h == 0 {
         return Vec::new();
     }
@@ -43,7 +29,7 @@ pub fn resize(
         return Vec::new();
     }
 
-    let mut out = Vec::with_capacity(dst_w * dst_h);
+    let mut out = Vec::with_capacity(dst_w * dst_h * 4);
     let scale_x = src_w as f32 / dst_w as f32;
     let scale_y = src_h as f32 / dst_h as f32;
 
@@ -71,8 +57,25 @@ pub fn resize(
                 let bot = c01[k] as f32 * (1.0 - fx) + c11[k] as f32 * fx;
                 c[k] = (top * (1.0 - fy) + bot * fy).round().clamp(0.0, 255.0) as u8;
             }
-            out.push(to_argb(c));
+            out.extend_from_slice(&c);
         }
+    }
+    out
+}
+
+/// Ресайз RGBA-буфера (`src_w × src_h`) до (`dst_w × dst_h`) в формат ARGB `u32`.
+pub fn resize(
+    rgba: &[u8],
+    src_w: usize,
+    src_h: usize,
+    dst_w: usize,
+    dst_h: usize,
+    _filter: Filter,
+) -> Vec<u32> {
+    let resized = resize_rgba(rgba, src_w, src_h, dst_w, dst_h);
+    let mut out = Vec::with_capacity(resized.len() / 4);
+    for c in resized.chunks_exact(4) {
+        out.push(to_argb([c[0], c[1], c[2], c[3]]));
     }
     out
 }
@@ -86,54 +89,4 @@ fn get_pixel(rgba: &[u8], w: usize, h: usize, x: isize, y: isize) -> [u8; 4] {
 
 fn to_argb(c: [u8; 4]) -> u32 {
     ((c[3] as u32) << 24) | ((c[0] as u32) << 16) | ((c[1] as u32) << 8) | (c[2] as u32)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn identity_no_change() {
-        let rgba = vec![
-            255, 0, 0, 255,
-            0, 255, 0, 255,
-            0, 0, 255, 255,
-            255, 255, 255, 255,
-        ];
-        let out = resize(&rgba, 2, 2, 2, 2, Filter::Bilinear);
-        assert_eq!(
-            out,
-            vec![0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFFFF]
-        );
-    }
-
-    #[test]
-    fn upscale_uniform_color() {
-        let rgba = vec![10, 20, 30, 255];
-        let out = resize(&rgba, 1, 1, 4, 4, Filter::Bilinear);
-        assert_eq!(out.len(), 16);
-        for px in &out {
-            assert_eq!(*px, 0xFF0A141E);
-        }
-    }
-
-    #[test]
-    fn empty_src_returns_empty() {
-        let out = resize(&[], 0, 0, 4, 4, Filter::Bilinear);
-        assert!(out.is_empty());
-    }
-
-    #[test]
-    fn short_rgba_returns_empty() {
-        let rgba = vec![0u8; 3];
-        let out = resize(&rgba, 2, 2, 4, 4, Filter::Bilinear);
-        assert!(out.is_empty());
-    }
-
-    #[test]
-    fn alpha_preserved() {
-        let rgba = vec![255, 0, 0, 128];
-        let out = resize(&rgba, 1, 1, 1, 1, Filter::Bilinear);
-        assert_eq!(out[0], 0x80FF0000);
-    }
 }

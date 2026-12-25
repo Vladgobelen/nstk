@@ -35,9 +35,12 @@ pub fn build_popup_window(
     let w: u16 = t.get("w").unwrap_or(240);
     let h: u16 = t.get("h").unwrap_or(120);
     let grab: bool = t.get("grab_pointer").unwrap_or(true);
+    let grab_kbd: bool = t.get("grab_keyboard").unwrap_or(grab);
+    let close_outside: bool = t.get("close_on_outside_click").unwrap_or(true);
 
     let mut popup = PopupWindow::new(x11, px, py, w, h, grab, style)?;
-    popup.set_grab_keyboard(grab);
+    popup.set_grab_keyboard(grab_kbd);
+    popup.set_close_on_outside_click(close_outside);
 
     if let Ok(children_t) = t.get::<Table>("children") {
         let mut ctx = BuildContext {
