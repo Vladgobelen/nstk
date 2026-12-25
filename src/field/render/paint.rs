@@ -56,8 +56,8 @@ pub(crate) fn paint_self(
                 let pad = match t.anchor {
                     TextAnchor::TopLeft { padding }
                     | TextAnchor::CenterTop { padding }
-                    | TextAnchor::CenterBottom { padding }
-                    | TextAnchor::Center { padding } => padding.max(0),
+                    | TextAnchor::CenterBottom { padding } => padding.max(0),
+                    TextAnchor::Center { .. } => 0,
                 };
                 let max_w = (local.w - 2 * pad).max(1);
                 let max_h = (local.h - 2 * pad).max(1);
@@ -68,20 +68,22 @@ pub(crate) fn paint_self(
                     t.size
                 };
 
-                let tw = theme.font.text_width(&t.content, size) as i32;
-                let th = theme.font.line_height(size).ceil() as i32;
+                let tw = theme.font.text_width(&t.content, size).round() as i32;
+                let ascent = theme.font.ascent(size).round() as i32;
+                let th = theme.font.line_height(size).round() as i32;
 
                 let x = match t.anchor {
                     TextAnchor::TopLeft { .. } => local.x + pad,
                     TextAnchor::CenterTop { .. }
                     | TextAnchor::CenterBottom { .. }
-                    | TextAnchor::Center { .. } => local.x + ((local.w - tw) / 2).max(pad),
+                    | TextAnchor::Center { .. } => local.x + (local.w - tw) / 2,
                 };
                 let y = match t.anchor {
                     TextAnchor::CenterTop { .. } => local.y + pad,
                     TextAnchor::CenterBottom { .. } => (local.y + local.h - pad - th).max(local.y),
                     TextAnchor::TopLeft { .. } | TextAnchor::Center { .. } => {
-                        local.y + ((local.h - th) / 2).max(0)
+                        let visual_h = ascent.max((th as f32 * 0.78).round() as i32);
+                        local.y + (local.h - visual_h) / 2
                     }
                 };
 

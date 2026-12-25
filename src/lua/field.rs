@@ -219,6 +219,10 @@ pub fn apply_table_to_field(t: &Table, field: &mut Field, ctx: &mut BuildContext
                     }
                 }
             });
+        } else if has_existing_click {
+            if let Some(cbs) = field.callbacks.as_mut() {
+                cbs.on_click = None;
+            }
         }
     }
 
