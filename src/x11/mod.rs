@@ -1,9 +1,11 @@
-//! Низкоуровневый X11: соединение, атомы, окна, курсоры, grab, RandR gamma.
+//! Низкоуровневый X11: соединение, атомы, окна, курсоры, grab, хоткеи, RandR gamma.
 
 pub mod atom;
 pub mod connection;
 pub mod cursors;
+pub mod hotkeys;
 pub mod keyboard;
+pub mod keysym;
 pub mod window;
 
 use std::cell::RefCell;
@@ -13,9 +15,11 @@ use x11rb::connection::Connection;
 use x11rb::protocol::randr::ConnectionExt as _;
 use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
+use x11rb::wrapper::ConnectionExt as _;
 
 use atom::Atoms;
 pub use cursors::Cursors;
+pub use hotkeys::Hotkeys;
 
 pub struct X11Backend {
     pub conn: RefCell<RustConnection>,
@@ -101,21 +105,40 @@ impl X11Backend {
         cursor_name: &str,
     ) -> Result<(), Box<dyn std::error::Error>> {
         let conn = self.conn.borrow();
+        let _ = conn.sync();
         let cursor = if cursor_name.is_empty() {
             x11rb::NONE
         } else {
             self.cursors.by_name(cursor_name)
         };
-        let _ = conn.grab_pointer(
-            true,
-            win,
-            EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION,
-            GrabMode::ASYNC,
-            GrabMode::ASYNC,
-            x11rb::NONE,
-            cursor,
-            x11rb::CURRENT_TIME,
-        );
+        let mask = EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION;
+        let reply = conn
+            .grab_pointer(
+                true,
+                win,
+                mask,
+                GrabMode::ASYNC,
+                GrabMode::ASYNC,
+                x11rb::NONE,
+                cursor,
+                x11rb::CURRENT_TIME,
+            )?
+            .reply()?;
+
+        if reply.status != GrabStatus::SUCCESS && reply.status != GrabStatus::ALREADY_GRABBED {
+            let _ = conn.ungrab_pointer(x11rb::CURRENT_TIME);
+            let _ = conn.sync();
+            let _ = conn.grab_pointer(
+                true,
+                win,
+                mask,
+                GrabMode::ASYNC,
+                GrabMode::ASYNC,
+                x11rb::NONE,
+                cursor,
+                x11rb::CURRENT_TIME,
+            );
+        }
         conn.flush()?;
         Ok(())
     }
@@ -129,6 +152,7 @@ impl X11Backend {
 
     pub fn grab_keyboard(&self, win: Window) -> Result<(), Box<dyn std::error::Error>> {
         let conn = self.conn.borrow();
+        let _ = conn.sync();
         let _ = conn.grab_keyboard(
             false,
             win,
@@ -148,14 +172,11 @@ impl X11Backend {
     }
 
     pub fn get_window_position(&self, win: u32) -> Result<(i32, i32), Box<dyn std::error::Error>> {
-        use x11rb::protocol::xproto::ConnectionExt;
         let conn = self.conn.borrow();
         let geo = conn.get_geometry(win)?.reply()?;
         Ok((geo.x as i32, geo.y as i32))
     }
 
-    /// Установить цветовую температуру экрана (в Кельвинах, 2500..6500) через RandR CRTC Gamma LUT.
-    /// `None` — сбросить в стандартные 6500 K (1.0 : 1.0 : 1.0).
     pub fn set_color_temp(&self, kelvin: Option<u32>) -> Result<(), Box<dyn std::error::Error>> {
         let conn = self.conn.borrow();
         let (sr, sg, sb) = match kelvin {

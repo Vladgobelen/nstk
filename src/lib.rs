@@ -5,8 +5,11 @@ pub mod button;
 pub mod color;
 pub mod field;
 pub mod font;
+pub mod fs_watch;
 pub mod geometry;
 pub mod img;
+#[cfg(feature = "lua")]
+pub mod lua;
 pub mod popup_menu;
 pub mod popup_window;
 pub mod slider;
@@ -22,6 +25,7 @@ pub use field::{
     Invalidate, OffsetX, OffsetY, Scale, Text, VAlign, WindowState,
 };
 pub use font::Font;
+pub use fs_watch::DirWatcher;
 pub use geometry::Rect;
 pub use img::{Filter, ImageLoader};
 pub use popup_menu::{MenuActionKind, PopupMenu, PopupMenuItem, PopupStyle};
@@ -29,4 +33,4 @@ pub use popup_window::{PopupPlacement, PopupWindow, PopupWindowStyle};
 pub use slider::{Orientation, Slider, SliderStyle};
 pub use text_input::{TextInput, TextInputStyle};
 pub use tooltip::{Tooltip, TooltipStyle};
-pub use x11::X11Backend;
+pub use x11::{Hotkeys, X11Backend};

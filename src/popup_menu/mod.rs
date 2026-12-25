@@ -1,5 +1,8 @@
 //! Модуль виджета "Всплывающее меню".
 
+pub mod events;
+pub mod item;
 pub mod widget;
 
-pub use widget::{MenuActionKind, PopupMenu, PopupMenuItem, PopupStyle};
+pub use item::{MenuActionKind, PopupMenuItem, PopupStyle};
+pub use widget::PopupMenu;

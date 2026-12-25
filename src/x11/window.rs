@@ -98,9 +98,10 @@ pub fn create(
             EventMask::EXPOSURE | EventMask::BUTTON_PRESS
                 | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION
                 | EventMask::LEAVE_WINDOW | EventMask::STRUCTURE_NOTIFY
-                | EventMask::KEY_PRESS | EventMask::KEY_RELEASE,
+                | EventMask::KEY_PRESS | EventMask::KEY_RELEASE
+                | EventMask::FOCUS_CHANGE,
         );
-    
+
     if override_redirect {
         aux = aux.override_redirect(1);
     }

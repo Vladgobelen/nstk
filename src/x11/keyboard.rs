@@ -1,6 +1,9 @@
-//! Декодирование X11 `KeyPressEvent` в `KeyEvent` (символы + стрелки и навигация).
+//! Декодирование X11 `KeyPressEvent` в `KeyEvent` и форматирование комбинаций клавиш.
 
-use x11rb::protocol::xproto::KeyPressEvent;
+use x11rb::protocol::xproto::{KeyPressEvent, ModMask};
+use x11rb::rust_connection::RustConnection;
+
+use super::keysym::keycode_to_name;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyEvent {
@@ -19,12 +22,10 @@ pub enum KeyEvent {
     Unknown,
 }
 
-/// Преобразовать X11 `KeyPressEvent` в `KeyEvent`.
 pub fn decode_key_event(e: &KeyPressEvent) -> KeyEvent {
     keycode_to_key_event(e.detail, u16::from(e.state))
 }
 
-/// Преобразовать X11 `KeyPressEvent` в `char` (для обратной совместимости).
 pub fn decode_key_press(e: &KeyPressEvent) -> char {
     match decode_key_event(e) {
         KeyEvent::Char(c) => c,
@@ -36,7 +37,6 @@ pub fn decode_key_press(e: &KeyPressEvent) -> char {
     }
 }
 
-/// Преобразовать X11 keycode и маску модификаторов в `KeyEvent`.
 pub fn keycode_to_key_event(keycode: u8, state: u16) -> KeyEvent {
     match keycode {
         9 => return KeyEvent::Escape,
@@ -91,4 +91,39 @@ pub fn keycode_to_key_event(keycode: u8, state: u16) -> KeyEvent {
         c
     };
     KeyEvent::Char(ch)
+}
+
+pub fn normalize_mods(state: u16) -> u16 {
+    let allowed = u16::from(ModMask::SHIFT | ModMask::CONTROL | ModMask::M1 | ModMask::M4);
+    state & allowed
+}
+
+pub fn is_safe_hotkey(mods: u16, key_name: &str) -> bool {
+    if mods != 0 {
+        return true;
+    }
+    key_name.starts_with("XF86")
+}
+
+pub fn format_key_combo(conn: &RustConnection, keycode: u8, state: u16) -> Option<String> {
+    let mods = normalize_mods(state);
+    let key_name = keycode_to_name(conn, keycode)?;
+    if !is_safe_hotkey(mods, &key_name) {
+        return None;
+    }
+    let mut parts = Vec::new();
+    if (mods & u16::from(ModMask::CONTROL)) != 0 {
+        parts.push("Ctrl".to_string());
+    }
+    if (mods & u16::from(ModMask::M1)) != 0 {
+        parts.push("Alt".to_string());
+    }
+    if (mods & u16::from(ModMask::M4)) != 0 {
+        parts.push("Super".to_string());
+    }
+    if (mods & u16::from(ModMask::SHIFT)) != 0 {
+        parts.push("Shift".to_string());
+    }
+    parts.push(key_name);
+    Some(parts.join("+"))
 }
