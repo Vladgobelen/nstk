@@ -29,7 +29,7 @@ pub use field::{
 };
 pub use font::Font;
 pub use fs_watch::DirWatcher;
-pub use geometry::Rect;
+pub use geometry::{edge_corner_radii, Rect};
 pub use img::{Filter, ImageLoader};
 pub use popup_menu::{MenuActionKind, PopupMenu, PopupMenuItem, PopupStyle};
 pub use popup_window::{PopupPlacement, PopupWindow, PopupWindowStyle};

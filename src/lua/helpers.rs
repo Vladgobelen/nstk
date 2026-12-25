@@ -2,6 +2,8 @@
 
 use mlua::{Lua, Table};
 
+use crate::geometry::edge_corner_radii;
+
 pub fn install(lua: &Lua, globals: &Table) -> mlua::Result<()> {
     let pos_fn = lua.create_function(|_, (state, pop_w, pop_h): (Table, i32, i32)| {
         let pos: String = state.get("panel_position").unwrap_or_else(|_| "top".into());
@@ -32,13 +34,7 @@ pub fn install(lua: &Lua, globals: &Table) -> mlua::Result<()> {
     globals.set("popup_pos_near_widget", pos_fn)?;
 
     let radii_fn = lua.create_function(|lua, (pos, r): (String, i32)| {
-        let (tl, tr, br, bl) = match pos.as_str() {
-            "top" => (0, 0, r, r),
-            "bottom" => (r, r, 0, 0),
-            "left" => (0, r, r, 0),
-            "right" => (r, 0, 0, r),
-            _ => (0, 0, 0, 0),
-        };
+        let (tl, tr, br, bl) = edge_corner_radii(&pos, r);
         let t = lua.create_table()?;
         t.set("tl", tl)?;
         t.set("tr", tr)?;
