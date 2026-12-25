@@ -26,20 +26,6 @@ impl Field {
     }
 
     pub fn hit_test_mut(&mut self, x: i32, y: i32) -> Option<&mut Field> {
-        let is_root = matches!(self.kind, FieldKind::Root | FieldKind::Popup);
-        if is_root {
-            eprintln!(
-                "[click-hit] root: rect=({},{},{},{}), point=({},{})",
-                self.x, self.y, self.w, self.h, x, y
-            );
-            for (i, c) in self.children.iter().enumerate() {
-                eprintln!(
-                    "[click-hit]   child[{}]: rect=({},{},{},{}), layer={}, visible={}",
-                    i, c.x, c.y, c.w, c.h, c.layer, c.visible
-                );
-            }
-        }
-
         if !self.visible {
             return None;
         }
@@ -70,21 +56,9 @@ impl Field {
             let child = &mut self.children[i];
             let lx = x - child.x;
             let ly = y - child.y;
-            let result = child.hit_test_mut(lx, ly);
-            if is_root {
-                if let Some(h) = result.as_ref() {
-                    eprintln!(
-                        "[click-hit]   -> child[{}] rect=({},{},{},{}), layer={}",
-                        i, h.x, h.y, h.w, h.h, h.layer
-                    );
-                }
-            }
-            return result;
+            return child.hit_test_mut(lx, ly);
         }
 
-        if is_root {
-            eprintln!("[click-hit]   -> self (root)");
-        }
         Some(self)
     }
 }

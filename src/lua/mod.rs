@@ -2,6 +2,7 @@
 
 pub mod color;
 pub mod field;
+pub mod field_diff;
 pub mod fs;
 pub mod helpers;
 pub mod image;
@@ -18,14 +19,14 @@ use std::rc::Rc;
 
 use mlua::{Lua, Table};
 
-pub use field::{apply_table_to_field, build_field, sync_popup_from_table, BuildContext};
+pub use field::{apply_table_to_field, build_field, BuildContext};
+pub use field_diff::sync_popup_from_table;
 pub use json::{json_to_lua, lua_to_json};
 pub use menu::build_and_open_popup_menu;
 pub use popup::{build_popup_window, open_lua_popup, LuaPopup};
 pub use sandbox::{create_isolated_env, load_chunk_isolated};
 
-/// Создать общий экземпляр `Rc<Lua>` со всеми базовыми примитивами тулкита:
-/// `Color`, `img`, `json`, `fs`, `ipc_request`, `popup_pos_near_widget`, `edge_radii`, `field`, `slider`, `input`, `eprintln`.
+/// Создать общий экземпляр `Rc<Lua>` со всеми базовыми примитивами тулкита.
 pub fn create_engine(package_paths: &[&Path]) -> Result<Rc<Lua>, Box<dyn std::error::Error>> {
     let lua = Rc::new(Lua::new());
     let globals = lua.globals();

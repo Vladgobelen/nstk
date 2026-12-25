@@ -9,7 +9,8 @@ use crate::popup_menu::{PopupMenu, PopupStyle};
 use crate::popup_window::{PopupWindow, PopupWindowStyle};
 use crate::x11::X11Backend;
 
-use super::field::{apply_table_to_field, sync_popup_from_table, BuildContext};
+use super::field::{apply_table_to_field, BuildContext};
+use super::field_diff::sync_popup_from_table;
 use super::input::build_input;
 use super::menu::build_and_open_popup_menu;
 use super::slider::build_slider;

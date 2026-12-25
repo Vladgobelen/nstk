@@ -26,17 +26,6 @@ pub fn decode_key_event(e: &KeyPressEvent) -> KeyEvent {
     keycode_to_key_event(e.detail, u16::from(e.state))
 }
 
-pub fn decode_key_press(e: &KeyPressEvent) -> char {
-    match decode_key_event(e) {
-        KeyEvent::Char(c) => c,
-        KeyEvent::Enter => '\r',
-        KeyEvent::Backspace => '\x08',
-        KeyEvent::Escape => '\x1b',
-        KeyEvent::Tab => '\t',
-        _ => '\0',
-    }
-}
-
 pub fn keycode_to_key_event(keycode: u8, state: u16) -> KeyEvent {
     match keycode {
         9 => return KeyEvent::Escape,
