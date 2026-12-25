@@ -13,6 +13,7 @@ pub struct Callbacks {
     pub on_hover: Option<Box<dyn FnMut(&mut Field, i32, i32) -> bool>>,
     pub on_key: Option<Box<dyn FnMut(&mut Field, char, u16) -> bool>>,
     pub on_key_event: Option<Box<dyn FnMut(&mut Field, KeyEvent, u16) -> bool>>,
+    pub on_blur: Option<Box<dyn FnMut(&mut Field)>>,
     pub on_draw: Option<Rc<dyn Fn(&mut PixelBuffer, Rect, &Theme, f32)>>,
 }
 
@@ -24,6 +25,7 @@ impl Default for Callbacks {
             on_hover: None,
             on_key: None,
             on_key_event: None,
+            on_blur: None,
             on_draw: None,
         }
     }

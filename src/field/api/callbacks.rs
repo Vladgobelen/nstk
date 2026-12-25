@@ -27,6 +27,13 @@ impl Field {
         self.callbacks_mut().on_key_event = Some(Box::new(f));
     }
 
+    pub fn set_on_blur<F>(&mut self, f: F)
+    where
+        F: FnMut(&mut Field) + 'static,
+    {
+        self.callbacks_mut().on_blur = Some(Box::new(f));
+    }
+
     pub fn set_on_draw<F>(&mut self, f: F)
     where
         F: Fn(&mut PixelBuffer, Rect, &Theme, f32) + 'static,

@@ -24,6 +24,7 @@ impl PopupWindow {
                 }
                 let lx = ax - self.field.x;
                 let ly = ay - self.field.y;
+                self.field.clear_focus_recursive();
                 let is_drag = self.field.handle_press(lx, ly, e.detail);
                 if !is_drag {
                     let (hit, child_closes) = self.field.handle_click_with_close(lx, ly, e.detail);
@@ -41,6 +42,7 @@ impl PopupWindow {
                     self.close();
                     return true;
                 }
+                self.field.invalidate(Invalidate::Recursive);
                 self.render_if_dirty(theme);
                 true
             }
@@ -101,7 +103,7 @@ impl PopupWindow {
                 }
                 if key != KeyEvent::Unknown {
                     if self.field.handle_key_event(key, u16::from(e.state)) {
-                        self.field.invalidate(Invalidate::SelfOnly);
+                        self.field.invalidate(Invalidate::Recursive);
                     }
                     if key == KeyEvent::Enter {
                         self.close();

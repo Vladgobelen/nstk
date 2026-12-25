@@ -1,17 +1,33 @@
-//! Обработка клавиатурного ввода (`KeyEvent` и `char`) по сфокусированному `Field`.
+//! Обработка клавиатурного ввода (`KeyEvent` и `char`) и сброс фокуса по дереву `Field`.
 
 use crate::x11::keyboard::KeyEvent;
 
 use super::super::Field;
 
 impl Field {
+    pub fn clear_focus_recursive(&mut self) {
+        if self.focused {
+            self.focused = false;
+            self.dirty = true;
+            if let Some(mut cb) = self.callbacks.as_mut().and_then(|c| c.on_blur.take()) {
+                cb(self);
+                if let Some(c) = self.callbacks.as_mut() {
+                    c.on_blur = Some(cb);
+                }
+            }
+        }
+        for child in &mut self.children {
+            child.clear_focus_recursive();
+        }
+    }
+
     pub fn handle_key_event(&mut self, key: KeyEvent, mods: u16) -> bool {
         if !self.visible {
             return false;
         }
         for i in self.children_by_layer_desc() {
             let child = &mut self.children[i];
-            if child.focused && child.handle_key_event(key, mods) {
+            if child.handle_key_event(key, mods) {
                 return true;
             }
         }
@@ -48,7 +64,7 @@ impl Field {
         }
         for i in self.children_by_layer_desc() {
             let child = &mut self.children[i];
-            if child.focused && child.handle_key(ch, mods) {
+            if child.handle_key(ch, mods) {
                 return true;
             }
         }

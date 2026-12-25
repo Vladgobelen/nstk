@@ -73,7 +73,7 @@ impl TextInput {
         let mut field = Field::new(x, y, w, h);
         field.set_bg(Some(style.bg));
         field.set_bg_hover(Some(style.bg_hover));
-        field.set_border(Some(style.border_focused));
+        field.set_border(Some(style.border));
         field.set_border_hover(Some(style.border_hover));
         field.set_border_width(style.border_width);
         let (tl, tr, br, bl) = style.border_radius;
@@ -82,7 +82,7 @@ impl TextInput {
         field.set_text_anchor(TextAnchor::TopLeft { padding: style.padding });
         field.set_text_one_line(true);
         field.set_closes_popup(false);
-        field.focused = true;
+        field.focused = false;
 
         let value_rc = Rc::new(RefCell::new(initial_val));
         let caret_rc = Rc::new(Cell::new(initial_caret));
@@ -97,6 +97,15 @@ impl TextInput {
             &ph_rc.borrow(),
             &style,
         );
+
+        let v_blur = Rc::clone(&value_rc);
+        let c_blur = Rc::clone(&caret_rc);
+        let p_blur = Rc::clone(&ph_rc);
+        let st_blur = style.clone();
+        field.set_on_blur(move |f| {
+            f.set_border(Some(st_blur.border));
+            sync_display(f, &v_blur.borrow(), c_blur.get(), &p_blur.borrow(), &st_blur);
+        });
 
         let v_click = Rc::clone(&value_rc);
         let c_click = Rc::clone(&caret_rc);
