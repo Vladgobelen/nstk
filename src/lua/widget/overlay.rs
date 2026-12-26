@@ -31,6 +31,9 @@ impl LuaWidget {
                     }
                 }
             }
+            if let Ok(on_closed) = self.api.get::<Function>("on_overlay_closed") {
+                let _ = on_closed.call::<()>(&self.state);
+            }
             let _ = self.lua.gc_step();
         }
     }
