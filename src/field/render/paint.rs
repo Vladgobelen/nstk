@@ -82,8 +82,31 @@ pub(crate) fn paint_self(
                     TextAnchor::CenterTop { .. } => local.y + pad,
                     TextAnchor::CenterBottom { .. } => (local.y + local.h - pad - th).max(local.y),
                     TextAnchor::TopLeft { .. } | TextAnchor::Center { .. } => {
-                        let visual_h = ascent.max((th as f32 * 0.78).round() as i32);
-                        local.y + (local.h - visual_h) / 2
+                        let mut min_top = i32::MAX;
+                        let mut max_bot = i32::MIN;
+                        for ch in t.content.chars() {
+                            if ch.is_whitespace() {
+                                continue;
+                            }
+                            let (m, _, g_asc) = theme.font.rasterize_auto(ch, size);
+                            if m.height > 0 {
+                                let g_ascent = g_asc.round() as i32;
+                                let top = g_ascent - m.bitmap_top;
+                                let bot = top + m.height as i32;
+                                if top < min_top {
+                                    min_top = top;
+                                }
+                                if bot > max_bot {
+                                    max_bot = bot;
+                                }
+                            }
+                        }
+                        if min_top <= max_bot {
+                            local.y + (local.h - (max_bot - min_top)) / 2 - min_top
+                        } else {
+                            let cap_h = (ascent as f32 * 0.72).round() as i32;
+                            local.y + (local.h + cap_h) / 2 - ascent
+                        }
                     }
                 };
 
