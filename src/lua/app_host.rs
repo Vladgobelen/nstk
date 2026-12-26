@@ -44,7 +44,9 @@ impl AppWidgetHost {
 
     pub fn load_dir(&mut self, dir: &Path) {
         self.widgets.clear();
+        eprintln!("[nstk][app_host] loading widgets from {:?}", dir);
         let Ok(entries) = std::fs::read_dir(dir) else {
+            eprintln!("[nstk][app_host] read_dir failed for {:?}", dir);
             return;
         };
         let mut paths: Vec<PathBuf> = entries
@@ -65,10 +67,12 @@ impl AppWidgetHost {
                 continue;
             }
             let Ok(env) = create_isolated_env(&self.engine) else {
+                eprintln!("[nstk][app_host] create_isolated_env failed for '{}'", id);
                 continue;
             };
             match load_chunk_isolated(&self.engine, &script, &id, env) {
                 Ok(Value::Table(tbl)) => {
+                    eprintln!("[nstk][app_host] loaded widget '{}'", id);
                     self.widgets.push((id, tbl));
                 }
                 Ok(_) => {
@@ -79,6 +83,7 @@ impl AppWidgetHost {
                 }
             }
         }
+        eprintln!("[nstk][app_host] total loaded: {}", self.widgets.len());
     }
 
     pub fn widget_count(&self) -> usize {
@@ -125,9 +130,14 @@ impl AppWidgetHost {
         for (id, tbl) in &self.widgets {
             if let Ok(func) = tbl.get::<Function>(hook) {
                 match func.call::<Value>(arg) {
-                    Ok(Value::Boolean(true)) => handled = true,
+                    Ok(Value::Boolean(true)) => {
+                        eprintln!("[nstk][lua:{}] {}('{}') -> true", id, hook, arg);
+                        handled = true;
+                    }
+                    Ok(other) => {
+                        eprintln!("[nstk][lua:{}] {}('{}') -> {:?}", id, hook, arg, other);
+                    }
                     Err(e) => eprintln!("[nstk][lua:{}] {} error: {e}", id, hook),
-                    _ => {}
                 }
             }
         }

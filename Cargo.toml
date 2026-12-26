@@ -8,8 +8,8 @@ default = []
 lua = ["dep:mlua", "dep:serde", "dep:serde_json"]
 
 [dependencies]
-x11rb = { version = "0.14.0", features = ["allow-unsafe-code", "shape", "randr"] }
-nix = { version = "0.31.3", features = ["poll", "inotify"] }
+x11rb = { version = "0.14.0", features = ["allow-unsafe-code", "shape", "randr", "screensaver"] }
+nix = { version = "0.31.3", features = ["poll", "inotify", "time"] }
 png = "0.18.1"
 ttf-parser = "0.25.1"
 freetype-rs = { version = "0.38.0", features = ["bundled"] }

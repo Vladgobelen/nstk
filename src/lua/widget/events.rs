@@ -1,4 +1,4 @@
-//! Диспетчеризация событий мыши, клавиатуры и IPC-сокета в `LuaWidget`.
+//! Диспетчеризация событий мыши, клавиатуры, таймера и IPC-сокета в `LuaWidget`.
 
 use mlua::{Function, Value};
 use x11rb::protocol::Event;
@@ -47,6 +47,33 @@ impl LuaWidget {
             return self.open_table_overlay(&t, px, py, theme);
         }
         false
+    }
+
+    pub fn handle_timer(&mut self, field: &mut Field, theme: &Theme) -> bool {
+        let _ = self.timer_fd.wait();
+        if self.disabled {
+            return false;
+        }
+        let Ok(f) = self.api.get::<Function>("on_timer") else {
+            return false;
+        };
+        match f.call::<Value>(&self.state) {
+            Ok(v) => {
+                self.mark_ok();
+                if v.as_boolean().unwrap_or(false) {
+                    self.render(field, theme);
+                    field.invalidate(Invalidate::Recursive);
+                    self.refresh_overlay_after_hotkey(theme);
+                    return true;
+                }
+                false
+            }
+            Err(e) => {
+                eprintln!("[nstk][lua:{}] on_timer error: {e}", self.id);
+                self.mark_error();
+                false
+            }
+        }
     }
 
     pub fn handle_click(

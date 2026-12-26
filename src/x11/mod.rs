@@ -15,6 +15,7 @@ use std::os::fd::AsRawFd;
 
 use x11rb::connection::Connection;
 use x11rb::protocol::randr::ConnectionExt as _;
+use x11rb::protocol::screensaver::ConnectionExt as _;
 use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
@@ -91,6 +92,24 @@ impl X11Backend {
         let conn = self.conn.borrow();
         let screen = &conn.setup().roots[self.screen_num];
         (screen.width_in_pixels, screen.height_in_pixels)
+    }
+
+    pub fn idle_ms(&self) -> Option<u64> {
+        let conn = self.conn.borrow();
+        let cookie = match conn.screensaver_query_info(self.root) {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("[nstk][x11] screensaver_query_info send error: {e:?}");
+                return None;
+            }
+        };
+        match cookie.reply() {
+            Ok(info) => Some(info.ms_since_user_input as u64),
+            Err(e) => {
+                eprintln!("[nstk][x11] screensaver_query_info reply error: {e:?}");
+                None
+            }
+        }
     }
 
     pub fn poll_event(&self) -> Result<Option<x11rb::protocol::Event>, Box<dyn std::error::Error>> {

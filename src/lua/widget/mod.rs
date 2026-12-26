@@ -1,5 +1,5 @@
 //! Самодостаточный Lua-виджет в тулките `nstk`: сам рендерит `Field`,
-//! сам владеет своими `PopupMenu`, `PopupWindow`, `Tooltip` и `Hotkeys`.
+//! сам владеет своими `PopupMenu`, `PopupWindow`, `Tooltip`, `Hotkeys` и `TimerFd`.
 
 pub mod events;
 pub mod overlay;
@@ -7,10 +7,14 @@ pub mod render;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::os::fd::{AsFd, BorrowedFd};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Duration;
 
 use mlua::{Lua, RegistryKey, Table, Value};
+use nix::sys::time::TimeSpec;
+use nix::sys::timerfd::{ClockId, Expiration, TimerFd, TimerFlags, TimerSetTimeFlags};
 
 use crate::field::Theme;
 use crate::popup_menu::{PopupMenu, PopupStyle};
@@ -41,6 +45,8 @@ pub struct LuaWidget {
     pub size_dirty: Rc<Cell<bool>>,
     pub hotkeys: Hotkeys<String>,
     pub hotkeys_dirty: Rc<Cell<bool>>,
+    pub timer_fd: Rc<TimerFd>,
+    pub timer_active: Rc<Cell<bool>>,
     pub overlay: Option<ActiveOverlay>,
     pub tooltip: Option<Tooltip>,
     pub tooltip_target: Option<crate::geometry::Rect>,
@@ -79,6 +85,53 @@ impl LuaWidget {
         let hotkeys_dirty = Rc::new(Cell::new(false));
         let incoming_frames = Rc::new(RefCell::new(Vec::new()));
         let socket_writer: Rc<RefCell<Option<SocketWriteFn>>> = Rc::new(RefCell::new(None));
+
+        let timer_fd = Rc::new(TimerFd::new(
+            ClockId::CLOCK_MONOTONIC,
+            TimerFlags::TFD_NONBLOCK | TimerFlags::TFD_CLOEXEC,
+        )?);
+        let timer_active = Rc::new(Cell::new(false));
+
+        let timer_tbl = lua.create_table()?;
+        {
+            let tfd = Rc::clone(&timer_fd);
+            let act = Rc::clone(&timer_active);
+            timer_tbl.set(
+                "set_interval_ms",
+                lua.create_function(move |_, (_this, ms): (Table, u64)| {
+                    if ms == 0 {
+                        let _ = tfd.unset();
+                        act.set(false);
+                    } else {
+                        let spec = TimeSpec::from_duration(Duration::from_millis(ms.max(10)));
+                        let _ = tfd.set(Expiration::Interval(spec), TimerSetTimeFlags::empty());
+                        act.set(true);
+                    }
+                    Ok(())
+                })?,
+            )?;
+        }
+        {
+            let tfd = Rc::clone(&timer_fd);
+            let act = Rc::clone(&timer_active);
+            timer_tbl.set(
+                "stop",
+                lua.create_function(move |_, _this: Table| {
+                    let _ = tfd.unset();
+                    act.set(false);
+                    Ok(())
+                })?,
+            )?;
+        }
+        env.set("timer", timer_tbl)?;
+
+        {
+            let x11_ref = Rc::clone(&x11);
+            env.set(
+                "x11_idle_ms",
+                lua.create_function(move |_, ()| Ok(x11_ref.idle_ms()))?,
+            )?;
+        }
 
         let size_tbl = lua.create_table()?;
         {
@@ -187,6 +240,8 @@ impl LuaWidget {
             size_dirty,
             hotkeys: Hotkeys::default(),
             hotkeys_dirty,
+            timer_fd,
+            timer_active,
             overlay: None,
             tooltip: None,
             tooltip_target: None,
@@ -206,6 +261,14 @@ impl LuaWidget {
         w.sync_widget_icon();
         w.rebind_hotkeys();
         Ok(w)
+    }
+
+    pub fn timer_fd(&self) -> Option<BorrowedFd<'_>> {
+        if self.timer_active.get() && !self.disabled {
+            Some(self.timer_fd.as_fd())
+        } else {
+            None
+        }
     }
 
     pub fn set_socket_writer(&self, writer: Option<SocketWriteFn>) {
@@ -322,6 +385,8 @@ impl LuaWidget {
         self.errors += 1;
         if self.errors >= 3 && !self.disabled {
             self.disabled = true;
+            let _ = self.timer_fd.unset();
+            self.timer_active.set(false);
             self.close_overlay();
             self.hide_tooltip();
             eprintln!(
@@ -338,6 +403,7 @@ impl LuaWidget {
 
 impl Drop for LuaWidget {
     fn drop(&mut self) {
+        let _ = self.timer_fd.unset();
         self.close_overlay();
         self.hide_tooltip();
         self.clear_hotkeys();
