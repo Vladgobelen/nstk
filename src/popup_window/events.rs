@@ -22,6 +22,9 @@ impl PopupWindow {
                     self.close();
                     return false;
                 }
+                if let Some(wid) = pid {
+                    let _ = self.x11.grab_keyboard(wid);
+                }
                 let lx = ax - self.field.x;
                 let ly = ay - self.field.y;
                 self.field.clear_focus_recursive();
@@ -58,7 +61,7 @@ impl PopupWindow {
                     if let Some(cb) = self.on_after_input.as_mut() {
                         cb(&mut self.field);
                     }
-                    self.field.invalidate(Invalidate::SelfOnly);
+                    self.field.invalidate(Invalidate::Recursive);
                 }
                 self.render_if_dirty(theme);
                 true
@@ -69,6 +72,7 @@ impl PopupWindow {
                 }
                 let (ax, ay) = (e.root_x as i32, e.root_y as i32);
                 self.field.handle_release(e.detail, ax, ay, Some(theme));
+                self.field.invalidate(Invalidate::Recursive);
                 self.render_if_dirty(theme);
                 true
             }

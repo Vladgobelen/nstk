@@ -18,6 +18,22 @@ pub struct AppWidgetHost {
     pub widgets: Vec<(String, Table)>,
 }
 
+fn spec_has_input(t: &Table) -> bool {
+    if t.get::<bool>("__input").unwrap_or(false) {
+        return true;
+    }
+    if let Ok(children_t) = t.get::<Table>("children") {
+        for pair in children_t.sequence_values::<Table>() {
+            if let Ok(child_t) = pair {
+                if spec_has_input(&child_t) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 impl AppWidgetHost {
     pub fn new(engine: ScriptEngine) -> Self {
         Self {
@@ -226,10 +242,15 @@ impl AppWidgetHost {
         let dw = spec.get::<i32>("w").unwrap_or(default_w).max(100);
         let dh = spec.get::<i32>("h").unwrap_or(default_h).max(80);
 
-        if let Ok(grab_kbd) = spec.get::<bool>("grab_keyboard") {
-            dlg.set_grab_keyboard(grab_kbd);
-        }
-        if let Ok(close_out) = spec.get::<bool>("close_on_outside_click") {
+        let default_grab = spec_has_input(&spec) || dlg.grabs_keyboard();
+        let grab_kbd = spec
+            .get::<Option<bool>>("grab_keyboard")
+            .ok()
+            .flatten()
+            .unwrap_or(default_grab);
+        dlg.set_grab_keyboard(grab_kbd);
+
+        if let Ok(Some(close_out)) = spec.get::<Option<bool>>("close_on_outside_click") {
             dlg.set_close_on_outside_click(close_out);
         }
 

@@ -162,13 +162,37 @@ impl X11Backend {
     pub fn grab_keyboard(&self, win: Window) -> Result<(), Box<dyn std::error::Error>> {
         let conn = self.conn.borrow();
         let _ = conn.sync();
-        let _ = conn.grab_keyboard(
-            false,
-            win,
-            x11rb::CURRENT_TIME,
-            GrabMode::ASYNC,
-            GrabMode::ASYNC,
+        let focus_res = conn
+            .set_input_focus(InputFocus::POINTER_ROOT, win, x11rb::CURRENT_TIME)?
+            .check();
+        let reply = conn
+            .grab_keyboard(
+                false,
+                win,
+                x11rb::CURRENT_TIME,
+                GrabMode::ASYNC,
+                GrabMode::ASYNC,
+            )?
+            .reply()?;
+        eprintln!(
+            "[X11-GRAB-KBD] win=0x{:x} focus={:?} status={:?}",
+            win, focus_res, reply.status
         );
+
+        if reply.status != GrabStatus::SUCCESS && reply.status != GrabStatus::ALREADY_GRABBED {
+            let _ = conn.ungrab_keyboard(x11rb::CURRENT_TIME);
+            let _ = conn.sync();
+            let reply2 = conn
+                .grab_keyboard(
+                    false,
+                    win,
+                    x11rb::CURRENT_TIME,
+                    GrabMode::ASYNC,
+                    GrabMode::ASYNC,
+                )?
+                .reply()?;
+            eprintln!("[X11-GRAB-KBD] retry status={:?}", reply2.status);
+        }
         conn.flush()?;
         Ok(())
     }

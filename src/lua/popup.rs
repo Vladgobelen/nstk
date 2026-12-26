@@ -49,9 +49,13 @@ pub fn build_popup_window(
     let py = t.get::<i32>("y").unwrap_or(default_y);
     let w: u16 = t.get("w").unwrap_or(240);
     let h: u16 = t.get("h").unwrap_or(120);
-    let grab: bool = t.get("grab_pointer").unwrap_or(true);
-    let grab_kbd: bool = t.get("grab_keyboard").unwrap_or(grab);
-    let close_outside: bool = t.get("close_on_outside_click").unwrap_or(true);
+    let grab: bool = t.get::<Option<bool>>("grab_pointer").ok().flatten().unwrap_or(true);
+    let grab_kbd: bool = t.get::<Option<bool>>("grab_keyboard").ok().flatten().unwrap_or(true);
+    let close_outside: bool = t
+        .get::<Option<bool>>("close_on_outside_click")
+        .ok()
+        .flatten()
+        .unwrap_or(true);
 
     let mut popup = PopupWindow::new(x11, px, py, w, h, grab, style)?;
     popup.set_grab_keyboard(grab_kbd);

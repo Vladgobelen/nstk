@@ -3,6 +3,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use x11rb::wrapper::ConnectionExt;
+
 use crate::color::Color;
 use crate::field::{apply_alpha, Field, Invalidate, Theme};
 use crate::geometry::Rect;
@@ -86,7 +88,7 @@ impl PopupWindow {
             field,
             x11,
             open: false,
-            grab_keyboard: false,
+            grab_keyboard: true,
             close_on_item_click: false,
             close_on_outside_click: true,
             capture_combo: Rc::new(Cell::new(false)),
@@ -172,7 +174,7 @@ impl PopupWindow {
         self.capture_combo.get()
     }
 
-    pub fn set_capturing_combo(&self, active: bool) {
+    pub fn set_capturing_combo(&mut self, active: bool) {
         self.capture_combo.set(active);
     }
 
@@ -199,8 +201,12 @@ impl PopupWindow {
         self.field.layout(Rect::new(0, 0, self.field.w, self.field.h));
         self.field.invalidate(Invalidate::Recursive);
         self.field.show()?;
-        if self.grab_keyboard {
-            if let Some(wid) = self.field.window_id() {
+        if let Some(wid) = self.field.window_id() {
+            {
+                let conn = self.x11.conn.borrow();
+                let _ = conn.sync();
+            }
+            if self.grab_keyboard {
                 let _ = self.x11.grab_keyboard(wid);
             }
         }
