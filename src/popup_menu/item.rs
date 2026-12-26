@@ -7,9 +7,6 @@ use crate::field::TextAnchor;
 pub enum MenuActionKind {
     None,
     Run(String),
-    CloseGroup(Vec<u32>),
-    TogglePanelLock,
-    ToggleWidgetsLock,
     Custom(String),
 }
 

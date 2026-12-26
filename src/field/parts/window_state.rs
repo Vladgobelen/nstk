@@ -13,14 +13,6 @@ impl WindowState {
         Self { win, buf }
     }
 
-    pub fn window_id(&self) -> u32 {
-        self.win.inner.id
-    }
-
-    pub fn buf_size(&self) -> (u32, u32) {
-        (self.buf.width, self.buf.height)
-    }
-
     pub fn resize_buf(&mut self, w: i32, h: i32) -> bool {
         let want_w = w.max(1) as u32;
         let want_h = h.max(1) as u32;

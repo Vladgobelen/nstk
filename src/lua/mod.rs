@@ -1,5 +1,6 @@
 //! Единый Lua-движок декларативного UI в `nstk`.
 
+pub mod app_host;
 pub mod color;
 pub mod config;
 pub mod field;
@@ -24,10 +25,11 @@ use mlua::{Lua, Table};
 
 pub type ScriptEngine = Rc<Lua>;
 
+pub use app_host::AppWidgetHost;
 pub use config::{eval_config_file, ConfigValue};
 pub use field::{apply_table_to_field, build_field, BuildContext};
 pub use field_diff::sync_popup_from_table;
-pub use host::{set_host_prop, HostArg, HostObject};
+pub use host::{set_host_prop, HostArg, HostObject, ScriptValueKey};
 pub use json::{json_to_lua, lua_to_json};
 pub use menu::build_and_open_popup_menu;
 pub use popup::{build_popup_window, open_lua_popup, LuaPopup};

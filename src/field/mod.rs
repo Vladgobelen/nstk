@@ -282,18 +282,8 @@ impl Field {
         self.text.get_or_insert_with(|| Box::new(Text::default()))
     }
 
-    #[allow(dead_code)]
-    pub(crate) fn border_ref(&self) -> Option<&BorderStyle> {
-        self.border.as_deref()
-    }
-
     pub(crate) fn border_mut(&mut self) -> &mut BorderStyle {
         self.border.get_or_insert_with(|| Box::new(BorderStyle::default()))
-    }
-
-    #[allow(dead_code)]
-    pub(crate) fn callbacks_ref(&self) -> Option<&Callbacks> {
-        self.callbacks.as_deref()
     }
 
     pub(crate) fn callbacks_mut(&mut self) -> &mut Callbacks {
@@ -307,15 +297,5 @@ impl Field {
     pub(crate) fn anchor_state_mut(&mut self) -> &mut AnchorState {
         self.anchor_state
             .get_or_insert_with(|| Box::new(AnchorState::default()))
-    }
-
-    #[allow(dead_code)]
-    pub(crate) fn window_ref(&self) -> Option<&WindowState> {
-        self.window.as_deref()
-    }
-
-    #[allow(dead_code)]
-    pub(crate) fn window_mut(&mut self) -> Option<&mut WindowState> {
-        self.window.as_deref_mut()
     }
 }

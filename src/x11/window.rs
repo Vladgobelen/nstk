@@ -97,7 +97,8 @@ pub fn create(
         .event_mask(
             EventMask::EXPOSURE | EventMask::BUTTON_PRESS
                 | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION
-                | EventMask::LEAVE_WINDOW | EventMask::STRUCTURE_NOTIFY
+                | EventMask::ENTER_WINDOW | EventMask::LEAVE_WINDOW
+                | EventMask::STRUCTURE_NOTIFY | EventMask::PROPERTY_CHANGE
                 | EventMask::KEY_PRESS | EventMask::KEY_RELEASE
                 | EventMask::FOCUS_CHANGE,
         );

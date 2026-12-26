@@ -1,8 +1,9 @@
-//! Низкоуровневый X11: соединение, атомы, свойства, окна, курсоры, grab, хоткеи, RandR gamma.
+//! Низкоуровневый X11: соединение, атомы, свойства, EWMH, окна, курсоры, grab, хоткеи, RandR gamma.
 
 pub mod atom;
 pub mod connection;
 pub mod cursors;
+pub mod ewmh;
 pub mod hotkeys;
 pub mod keyboard;
 pub mod keysym;
@@ -18,7 +19,7 @@ use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
-use atom::Atoms;
+pub use atom::Atoms;
 pub use cursors::Cursors;
 pub use hotkeys::Hotkeys;
 
